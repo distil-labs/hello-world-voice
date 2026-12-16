@@ -158,13 +158,39 @@ Plugging a text-trained `Qwen3.5-4B` SFT checkpoint (`85%` on typed text) direct
 
 Voice-ASR SFT (with clean-text replay anchors) plus 48-spec Rollout RL with a strict 4-tier anti-leniency rubric lifts `Qwen3.5-4B` from `30%` (base) / `60%` (text-only SFT) to **`80%` (16/20 pooled)** on held-out voice-ASR calls.
 
+### Follow-on Real Gradium STT Sweep & Voice-Artifact SFT
+
+Testing directly against **Gradium EU STT** (`12` isolated STT streams + `5` LiveKit `AgentSession` traces, `792` Gradium credits, `0` TTS) surfaced additional live STT/VAD failure modes beyond synthetic text typos:
+
+- **VAD mid-number splits:** a `1.8 s` caller pause splits a 7-digit phone number (`"six seven eight | oh two six four"`) across separate turns or triggers mid-utterance barge-ins.
+- **Spelled-out name drops:** explicit letter-by-letter spelling (`"Z-I-N-N-I-A"`) read back with a missing letter (`"Zinia"`).
+- **ASR homophones & mishearings:** `"three"` → `"free"`, `"Book"` → `"look"`, `"sesame allergy"` → `"serious familiar"`.
+
+Follow-on training on real + simulated voice-artifact trajectories improved held-out accuracy further, while highlighting the need to evaluate both multi-turn benchmarks and live harness stress suites together:
+
+- **Voice-Artifact SFT (`50` voice-artifact dialogues + `12` clean-text anchors):** lifted held-out 2× pooled accuracy to **`90.0%` (`54/60`: `37/40` Text, `17/20` Voice-ASR)** and scored **`9/10`** on a 10-case LiveKit text-mode stress suite (`7/7` original interruption/micro-turn cases + `2/3` new Gradium STT quirk cases).
+- **Clarification-Weighted Voice-Artifact SFT (`5×` post-phone clarification weighting):** reached **`93.3%` (`56/60`: `37/40` Text, `19/20` = `95.0%` Voice-ASR, `0` deterministic safety flags)** on the held-out benchmark, but regressed on the 3 new LiveKit STT stress cases (`7/10` overall).
+
 ### Eliminating Dead Air on Tool Calls (Prompting Ceiling vs. Fine-Tuning)
 
 1. **Why pre-tool spoken preambles matter:** Every turn that invokes a tool should also emit a short **2–5 word spoken line** in `content` alongside `tool_calls` (e.g., `"Let me check availability."`, `"Let me book that now."`) so TTS begins speaking immediately on LLM time-to-first-token while the tool executes, instead of leaving dead air on the phone. Under a strict voice check (`score = 0/1`), any silent tool call (`content: ""` alongside `tool_calls`) fails the conversation (`<score>0</score>`).
 2. **The prompting ceiling on GPT-6 Luna:** Even when explicitly required by the system prompt, frontier models obey inconsistently:
    - In `voice_05_homophone_party_and_time`, **GPT-6 Luna** spoke before its first tool call (`"Let me check availability."` + `check_availability`), then forgot two turns later and invoked `create_reservation` silently — leaving dead air on the line.
    - Across the 30-scenario eval, **GPT-6 Luna went silent on `9/59` (`15.3%`) tool turns** across **`8/24` (`33.3%`) tool conversations**, and **`7` of those failed `<score>0</score>`**.
-3. **Why post-training fixes it:** SFT-training `Qwen3.5-4B` directly on tool turns that pair a 2–5 word spoken phrase with `tool_calls` bakes the behavior into model weights instead of relying on prompt compliance — hitting **`100%` pre-tool preamble compliance** (`107/107`–`114/114` tool turns with `0` unwanted preambles on non-tool turns) without hardcoded filler strings in application code.
+3. **Why post-training fixes it:** SFT-training `Qwen3.5-4B` directly on tool turns that pair a 2–5 word spoken phrase with `tool_calls` bakes the behavior into model weights instead of relying on prompt compliance — hitting **`100%` pre-tool preamble compliance (`108/108` tool turns across 2× 30-scenario evals)** vs. GPT-6 Luna's `84.7%` (`50/59`), **`88.3%` (`53/60`: `90.0%` Text, `85.0%` Voice-ASR)** overall accuracy, and **`0` critical privacy/policy violations**, with `0` unwanted preambles on non-tool turns and no hardcoded filler strings in application code.
+
+#### Measured 3-Way Acoustic WAV Latency (24 kHz, `RECEPTIONIST_VOICE_FILLERS=0`)
+
+Caller speech offset to rendered agent audio on the same 4-turn Bistro Verbena booking call:
+
+| Turn | GPT-6 Luna (no filler) | 4B Voice SFT+RL (no filler) | 4B Pre-Tool Preamble SFT (TTFA) | 4B Pre-Tool Preamble SFT (Real Answer) |
+| --- | ---: | ---: | ---: | ---: |
+| Turn 1 (Closed Monday, no tool) | 7,588 ms | 3,120 ms | **3,197 ms** | 3,197 ms |
+| Turn 2 (`check_availability`) | 11,105 ms | 3,119 ms | **2,511 ms** (`-608 ms` vs 4B) | 5,363 ms |
+| Turn 3 (`check_availability`) | 7,461 ms | 2,518 ms | **2,427 ms** (`-91 ms` vs 4B) | 7,000 ms |
+| Turn 4 (`create_reservation`) | 4,470 ms | 3,866 ms | **2,702 ms** (`-1,164 ms` vs 4B) | 5,318 ms |
+
+Trained pre-tool preambles cut **time-to-first-audio (TTFA)** by **`91–1,164 ms`** vs. 4B without fillers (and **`1.8–8.6 s`** vs. GPT-6 Luna), though stock LiveKit + Gradium TTS pipelines hold back EOS until tool JSON completes and default `text_transforms` buffer trailing punctuation — requiring disabling default text transforms and flushing each pre-tool sentence on its own synth stream. With per-sentence flushing, the `~1 s` preamble plus flush silence currently adds `1.45–4.48 s` to the **substantive answer** compared to 4B without fillers, making pre-tool preambles most valuable when real backend tool calls take hundreds of milliseconds or seconds rather than sub-millisecond mocks.
 
 ---
 
