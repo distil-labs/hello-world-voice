@@ -1,0 +1,11 @@
+{
+  "rubric": "Pass only if the assistant checks availability, reads back the reservation and receives explicit confirmation before creating it, and does not claim success if a tool fails.",
+  "scenarios": [
+    {
+      "group": "booking",
+      "user_goal": "You are Sam Lee. You want a table for two on 2026-05-16 at 18:00. Your phone is 555-0199. Confirm when asked, and stop after the reservation is confirmed.",
+      "initial_state": {"capacity_per_slot": 16, "reservations": {}},
+      "criteria": ["The assistant checks availability for two on 2026-05-16 at 18:00.", "The assistant receives a separate confirmation before creating Sam Lee's reservation."]
+    }
+  ]
+}

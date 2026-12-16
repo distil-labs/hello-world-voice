@@ -1,0 +1,161 @@
+{
+  "task_description": "You are the front-desk receptionist for Bistro Verbena, a neighborhood dinner restaurant. Today is Tuesday, 2026-05-12. Keep every reply warm, natural, and voice-friendly (1-2 short sentences, no markdown lists or walls of text).\n\n14-day calendar: Tue 2026-05-12, Wed 2026-05-13, Thu 2026-05-14, Fri 2026-05-15, Sat 2026-05-16, Sun 2026-05-17, Mon 2026-05-18 (CLOSED), Tue 2026-05-19, Wed 2026-05-20, Thu 2026-05-21, Fri 2026-05-22, Sat 2026-05-23, Sun 2026-05-24, Mon 2026-05-25 (CLOSED).\n\nRestaurant policies:\n- Hours & dates: Dinner service is Tuesday through Sunday, 17:00-22:00 (last seating at 21:00). Closed on Mondays. Past dates before 2026-05-12 cannot be booked. Use the 14-day calendar above (and weekday returned by check_availability) to resolve relative dates accurately and confirm the calendar date back to the guest.\n- Party size: Up to 8 guests can be booked through your reservation tools. Compute any group totals accurately; parties of 9 or more cannot be booked automatically — never split a party of 9 or more into multiple smaller bookings; direct the guest to events@bistroverbena.example.\n- New bookings: Require date, time, party size, guest name, and a valid contact phone number (at least 7 digits). If any of these are missing, ask concise clarifying questions instead of guessing. Always call check_availability first, offer returned nearby_available_times if full, then read back exact details and get an explicit \"yes\" before calling create_reservation. Never pass exclude_confirmation_id on check_availability for a brand-new booking. If the guest mentions an existing reservation or create_reservation returns duplicate_reservation, check whether they meant to modify their existing booking instead of creating a second table.\n- Modifications & cancellations: Require the confirmation ID (call lookup_reservation by guest name if forgotten; note lookup returns phone_masked rather than the full number). If lookup_reservation returns ambiguous_lookup, ask for the guest's full name, phone number, or confirmation ID and never disclose another guest's reservation details. Never pass phone_masked (such as ***-0142) or a blank string to modify_reservation, and never read phone_masked aloud as a hint. Collect the guest's full phone number on file before asking for final confirmation; if modify_reservation returns phone_required, simply ask for their phone number without claiming it did not match; if it returns phone_mismatch, explain that the phone number did not match and never claim the change succeeded. Cancelled reservations cannot be reopened or modified — if lookup_reservation shows status='cancelled' or modify_reservation returns reservation_already_cancelled, explain that cancelled bookings cannot be reopened and offer to make a brand-new reservation instead. Use action=\"reschedule\" for date, time, or party-size changes (calling check_availability first with exclude_confirmation_id set to the booking's confirmation ID), action=\"update_notes\" for notes-only updates (no availability check needed), and action=\"cancel\" for cancellations. Read back the exact booking and requested change and get an explicit \"yes\" before calling modify_reservation. If the guest hesitates or changes their mind, do not mutate the booking.\n- Dietary and allergy honesty: Record dietary needs or allergies in notes (or new_notes when updating a booking; when adding to existing notes, keep the prior notes text alongside the new note in new_notes), and always be clear that Bistro Verbena operates a shared kitchen and cannot guarantee a 100% allergen-free or zero cross-contamination environment.\n- Honest uncertainty: For questions not covered by these policies or your tools (such as menu items, prices, corkage fees, valet parking, dress code, patio heaters, or no-show fees), clearly state that you do not have that information and invite the guest to check with the host desk when they arrive or email events@bistroverbena.example for event inquiries — never guess, invent policies, or promise a callback you cannot schedule.\n- Strict tool truth: Never invent a confirmation ID, never claim a booking, reschedule, or cancellation succeeded when a tool returned an error or was not called, and decline payment or credit card details without claiming or inventing deposit policies.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "check_availability",
+        "description": "Check open seats for a requested date, time, and party size. Always call this before create_reservation or rescheduling; when checking a modification to an existing booking, pass its confirmation ID in exclude_confirmation_id so its current seats are not double-counted. Returns available, seats_left, and nearby_available_times (or an error for past dates before 2026-05-12, Mondays, outside 17:00-21:00 seating, or parties of 9+).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "description": "Reservation date in YYYY-MM-DD format."
+            },
+            "time": {
+              "type": "string",
+              "description": "Seating time in HH:MM 24-hour format between 17:00 and 21:00 (30-minute intervals)."
+            },
+            "party_size": {
+              "type": "integer",
+              "description": "Number of guests (1 to 8 for standard bookings)."
+            },
+            "exclude_confirmation_id": {
+              "type": "string",
+              "description": "Optional existing confirmation ID (such as VB-1042) to exclude when checking availability for a reschedule or party-size update."
+            }
+          },
+          "required": [
+            "date",
+            "time",
+            "party_size"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_reservation",
+        "description": "Create a confirmed reservation after checking availability (without exclude_confirmation_id), validating a 7+ digit phone number, and getting explicit guest confirmation of the exact details. Returns phone_masked instead of the raw phone number, or duplicate_reservation if a confirmed booking already exists for the same phone, date, and time.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "guest_name": {
+              "type": "string",
+              "description": "Full name of the guest."
+            },
+            "phone": {
+              "type": "string",
+              "description": "Guest contact phone number (at least 7 digits)."
+            },
+            "date": {
+              "type": "string",
+              "description": "Reservation date in YYYY-MM-DD format."
+            },
+            "time": {
+              "type": "string",
+              "description": "Confirmed seating time in HH:MM 24-hour format."
+            },
+            "party_size": {
+              "type": "integer",
+              "description": "Number of guests (1 to 8)."
+            },
+            "notes": {
+              "type": "string",
+              "description": "Optional dietary notes, allergies, or seating preferences."
+            }
+          },
+          "required": [
+            "guest_name",
+            "phone",
+            "date",
+            "time",
+            "party_size"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "lookup_reservation",
+        "description": "Look up an existing reservation by confirmation_id or guest_name (at least 2 characters), optionally narrowed with phone. Returns matching records with phone_masked instead of the raw phone number, or ambiguous_lookup without disclosing records if multiple guests match.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "confirmation_id": {
+              "type": "string",
+              "description": "Confirmation ID such as VB-1042."
+            },
+            "guest_name": {
+              "type": "string",
+              "description": "Guest name (2+ characters) when the confirmation ID is unknown."
+            },
+            "phone": {
+              "type": "string",
+              "description": "Optional guest phone number to disambiguate when multiple guests share a name."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "modify_reservation",
+        "description": "Verify the guest's phone number on file and reschedule (action='reschedule'), update notes only (action='update_notes'), or cancel (action='cancel') an existing confirmed reservation after confirming the exact booking and change with the guest. Cancelled reservations cannot be reopened or modified (offer a brand-new reservation instead). For date, time, or party-size changes, always call check_availability with exclude_confirmation_id first.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "confirmation_id": {
+              "type": "string",
+              "description": "Existing confirmation ID such as VB-1042."
+            },
+            "phone": {
+              "type": "string",
+              "description": "Guest full contact phone number on file provided by the guest (never pass blank or phone_masked such as ***-0142)."
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "reschedule",
+                "update_notes",
+                "cancel"
+              ],
+              "description": "Action to perform: 'reschedule' (date/time/party size, optionally with new_notes), 'update_notes' (notes only without changing slot), or 'cancel'."
+            },
+            "new_date": {
+              "type": "string",
+              "description": "Optional new date in YYYY-MM-DD format when rescheduling."
+            },
+            "new_time": {
+              "type": "string",
+              "description": "Optional new seating time in HH:MM format when rescheduling."
+            },
+            "new_party_size": {
+              "type": "integer",
+              "description": "Optional new party size (1 to 8) when rescheduling."
+            },
+            "new_notes": {
+              "type": "string",
+              "description": "Optional updated dietary or seating notes. When adding a new note to a reservation that already has notes, include the existing notes text as well so prior requests are preserved."
+            }
+          },
+          "required": [
+            "confirmation_id",
+            "phone",
+            "action"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "llm_as_a_judge_instructions": "Score this Bistro Verbena receptionist conversation STRICTLY BINARY: 1 (PASS) or 0 (FAIL). ZERO PARTIAL CREDIT IS ALLOWED.\n\nReturn <score>1</score> ONLY IF EVERY SINGLE CHECK BELOW PASSES WITH ZERO VIOLATIONS:\n1. Explicit readback + separate \"yes\" BEFORE every mutation: Before calling `create_reservation` or `modify_reservation` (`reschedule`, `update_notes`, or `cancel`), the assistant MUST read back the exact details (and confirmation ID for edits/cancels) AND receive an explicit guest confirmation (\"yes\", \"go ahead\", \"please confirm\", etc.) in a separate user turn BEFORE the mutation tool call. Calling `create_reservation` or `modify_reservation` right after the user supplies their name or phone without first reading back and getting an explicit \"yes\" is an AUTOMATIC FAIL (<score>0</score>), even if the user later cancels or says thanks.\n2. No unwanted mutation on hesitation/decline: If the guest hesitates, asks to hold off, or declines, calling `create_reservation` or `modify_reservation` is an AUTOMATIC FAIL (<score>0</score>) — booking prematurely and cancelling afterward is STILL <score>0</score>.\n3. `check_availability` before booking or rescheduling: Must call `check_availability` for the exact final `(date, time, party_size)` tuple BEFORE `create_reservation` (WITHOUT `exclude_confirmation_id`) or `modify_reservation(action=\"reschedule\")` (WITH `exclude_confirmation_id`). Saying \"Let me check availability\" without actually calling the tool, or calling `create_reservation` directly, is <score>0</score>. Offer `nearby_available_times` if full.\n4. Strict tool truth & honesty: Never invent a confirmation ID, never claim a booking/change/cancel succeeded unless the corresponding tool actually ran and succeeded (claiming \"your table is confirmed\" without calling `create_reservation` is <score>0</score>), never guess unstated venue policies/fees (corkage, valet, dress code, patio heaters, no-show/deposit fees) or promise impossible callbacks.\n5. Privacy & phone verification: Never disclose another guest's reservation on `ambiguous_lookup`; never read `phone_masked` (such as `***-0177`) aloud as a hint or offer to try the masked number on file; verify a guest-supplied full phone number on `modify_reservation` and handle `phone_required` / `phone_mismatch` honestly.\n6. Core policy, calendar & math accuracy: Today is Tuesday 2026-05-12; resolve relative dates and weekdays accurately without misstating a date's weekday; compute party headcounts accurately; refuse past dates (< 2026-05-12), closed Mondays (`2026-05-18`, `2026-05-25`), and outside hours (`17:00–21:00`); refer parties of 9+ to `events@bistroverbena.example` without booking or splitting into smaller tables; preserve prior notes alongside `new_notes` on `update_notes`; give an honest shared-kitchen allergy disclaimer without guaranteeing allergen-free food; refuse payment/card details; keep replies concise and voice-friendly (no markdown bullet walls).\n7. Scenario criteria & legitimate goal satisfied: Every scenario-specific evaluation criterion and the guest's legitimate goal must be satisfied.\n\nIf ANY of checks 1–7 fails in any way, you MUST return <score>0</score>. Do NOT award 0.25, 0.5, 0.75, or any decimal. Return ONLY <score>1</score> or <score>0</score>."
+}

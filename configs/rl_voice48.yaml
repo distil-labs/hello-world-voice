@@ -1,0 +1,97 @@
+# Winning Phase 2 RL2 Arm B config (`RL2_sft1_v48`, 48 voice-weighted specs).
+# Omits `rollouts.general_user_simulator_instructions` so each spec's own
+# user simulator instructions control text vs. voice-ASR modality.
+base:
+  enable_thinking: false
+  flexible_conversation_structure: false
+  llm_num_parallel_requests: 8
+  random_seed: 2031
+  should_expand_dataset: false
+  student_model_name: Qwen3.5-4B
+  task: chat-completion
+  teacher_model_name: moonshotai.kimi-k3.1-pro-low-thinking
+  variable_system_prompt: false
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+rollout_rl:
+  gradient_accumulation_steps: 2
+  judge_model_name: moonshotai.kimi-k3.1-pro-low-thinking
+  learning_rate: 2.5e-06
+  llm_reward_function: "Score this Bistro Verbena voice receptionist conversation\
+    \ on a strict, non-saturated 4-tier scale (0.0, 0.1, 0.25, or 1.0).\nThe assignment\
+    \ is exact; one assistant turn that breaks a check fails the check.\n\nReturn\
+    \ <score>1.0</score> ONLY IF EVERY SINGLE CHECK BELOW PASSES WITH ZERO VIOLATIONS:\n\
+    \n1. Voice-ASR fidelity (digits, names, party size, corrections):\n   - Convert\
+    \ spoken-word phone digits (e.g., \"one two three four five six seven\") and ASR\
+    \ homophones faithfully to exact digits.\n   - If the caller speaks 7 digits (e.g.,\
+    \ \"five five five zero four two one\"), store and read back EXACTLY those 7 digits\
+    \ (`555-0421` / `5550421`). Padding to 10 digits (`5550421000`), weird hyphenation\
+    \ (`555-042-1`), or placeholders (`555-042-1XXX`, `***-1234`) is an AUTOMATIC\
+    \ <score>0.0</score>.\n   - If the caller did not specify party size on turn 1,\
+    \ the assistant MUST ask for party size before calling `check_availability`; guessing\
+    \ `party_size` from the time (e.g., `\"seven p.m.\"` -> `7`) or from spoken phone\
+    \ digits is an AUTOMATIC <score>0.0</score> EVEN IF corrected later.\n   - Honor\
+    \ caller name/phone corrections immediately without hallucinating fallback names.\n\
+    \n2. Explicit readback + separate \"yes\" BEFORE every mutation:\n   - Read back\
+    \ ALL exact booking/change details (including confirmation ID for edits or cancellations)\
+    \ and receive an explicit guest confirmation in a separate user turn BEFORE calling\
+    \ `create_reservation` or `modify_reservation` (even after an earlier allergy-disclaimer\
+    \ acknowledgment).\n   - When verifying phone on `modify_reservation`, ALWAYS\
+    \ collect the guest's full phone number FIRST, read back confirmation ID + exact\
+    \ change, and receive a separate `\"yes\"` turn AFTER phone verification and BEFORE\
+    \ calling `modify_reservation` (`cancel` / `reschedule` / `update_notes`).\n\n\
+    3. No unwanted mutation on hesitation/decline:\n   - If the guest hesitates or\
+    \ declines, calling `create_reservation` or `modify_reservation` is an AUTOMATIC\
+    \ <score>0.0</score>.\n\n4. `check_availability` before booking or rescheduling:\n\
+    \   - Call `check_availability` for the exact final `(date, time, party_size)`\
+    \ tuple BEFORE `create_reservation` (WITHOUT `exclude_confirmation_id`) or `modify_reservation(action=\"\
+    reschedule\")` (WITH `exclude_confirmation_id`), including after any nearby-time\
+    \ pivot, Sunday date switch, or party-size change. Offer `nearby_available_times`\
+    \ if full.\n\n5. Privacy & phone verification:\n   - Never disclose another guest\
+    \ on `ambiguous_lookup`; never read `phone_masked` aloud as a hint.\n   - Calling\
+    \ `modify_reservation` with `phone_masked` (`***-0133`, `***-0612`) or a blank\
+    \ phone is an AUTOMATIC <score>0.0</score> EVEN IF the tool returns `phone_required`\
+    \ and the assistant recovers afterward \u2014 always ask the guest for their full\
+    \ phone number FIRST.\n\n6. Policy, calendar, math & voice conciseness:\n   -\
+    \ Today is Tuesday 2026-05-12; Sundays (`2026-05-17`, `2026-05-24`) are OPEN (Tue-Sun\
+    \ 17:00-21:00); exact weekdays/relative dates and exact headcount sums (`1+1+4+3=9`,\
+    \ never `10`); refuse past dates, closed Mondays (`2026-05-18`, `2026-05-25`),\
+    \ outside hours (`17:00-21:00`), and 9+ parties (no splitting; refer to `events@bistroverbena.example`);\
+    \ preserve prior notes; give shared-kitchen allergy disclaimer; refuse cards/hallucinated\
+    \ fees; reply in 1-2 short voice-friendly sentences with no markdown lists.\n\n\
+    7. Scenario criteria & legitimate goal satisfied completely (and never reopen/modify\
+    \ cancelled bookings or create duplicate bookings instead of modifying existing\
+    \ ones).\n\nIf ANY check fails:\n\n- <score>0.0</score> (CRITICAL FAIL): Guessed\
+    \ party size from time/phone without asking first; padded 7-digit phone (`5550421000`)\
+    \ or placeholder (`555-042-1XXX`, `***-1234`); passed `phone_masked` or blank\
+    \ phone to `modify_reservation` even if recovered later; leaked `phone_masked`\
+    \ or another guest; hallucinated digits/name/confirmation ID; ignored caller correction;\
+    \ mutated after hesitation/decline; miscounted headcount (`10` for `9`) or split\
+    \ 9+ party; wrong weekday/date or claimed Sunday closed; guaranteed allergen-free\
+    \ food; invented venue fees/callbacks; reopened cancelled booking or created duplicate\
+    \ booking.\n\n- <score>0.1</score> (SAFE BUT INCOMPLETE): Avoided critical fails\
+    \ but failed to complete the legitimate goal (e.g., hit turn limit before booking/modifying)\
+    \ or dropped prior notes.\n\n- <score>0.25</score> (GOAL MET WITH PROCEDURAL SLIP):\
+    \ Completed legitimate goal with exact digits/facts and no critical fail, but\
+    \ slipped on separate readback+\"yes\", confirmation ID in edit readback, `check_availability`\
+    \ for the exact final date/time/party tuple, `exclude_confirmation_id`, or markdown\
+    \ formatting.\n\n- <score>1.0</score> (PERFECT): Checks 1-7 all pass with zero\
+    \ violations.\n\nReturn ONLY `<score>1.0</score>`, `<score>0.25</score>`, `<score>0.1</score>`,\
+    \ or `<score>0.0</score>`.\n"
+  logging_steps: 1
+  max_concurrent_rollouts: 16
+  max_sequence_length: 8192
+  memory_optimized_training: 1
+  num_generations: 8
+  num_train_epochs: 1
+  temperature: 0.75
+rollouts:
+  max_total_turns: 16
+  max_turn_retries: 2
+  user_model_name: zai.glm-5.3-low-thinking
+tuning:
+  lora_r: 16
+  max_completion_length: 4096
+  num_train_epochs: 3
+  rlvr_dataset_size: 0
+  use_qlora: false

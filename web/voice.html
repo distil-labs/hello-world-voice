@@ -1,0 +1,1242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bistro Verbena · 3-Way Live Voice Compare</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#090d12;
+  --surface:#10161f;
+  --surface-2:#151d28;
+  --surface-3:#0b1017;
+  --border:#233042;
+  --text:#edf2f7;
+  --muted:#8a99ad;
+  --base:#f59e0b;
+  --baseline:#3b82f6;
+  --small:#10b981;
+  --stt:#06b6d4;
+  --llm:#3b82f6;
+  --tts:#a855f7;
+  --tool:#f59e0b;
+  --danger:#ef4444;
+  font:13.5px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text)}
+.page{
+  max-width:1840px;margin:0 auto;padding:12px 16px 18px;
+  display:flex;flex-direction:column;gap:10px;min-height:100vh;
+}
+header{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding-bottom:8px;border-bottom:1px solid var(--border);
+}
+h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-0.01em}
+.subhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;color:var(--muted);font-size:11.5px}
+.pipe-badge{
+  padding:2px 8px;border-radius:999px;background:#16202e;border:1px solid var(--border);
+  color:#cbd5e1;font-size:11px;font-weight:600;text-decoration:none;
+}
+.pipe-badge.link:hover{border-color:#475569;color:#f8fafc}
+.legend-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:4px}
+.legend-item{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1;font-weight:600}
+.swatch{width:8px;height:8px;border-radius:2px;display:inline-block}
+.swatch.stt{background:var(--stt)}
+.swatch.llm{background:var(--llm)}
+.swatch.tts{background:var(--tts)}
+.swatch.tool{background:var(--tool)}
+
+.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button{
+  cursor:pointer;border:1px solid transparent;border-radius:8px;padding:7px 12px;
+  font:inherit;font-weight:600;color:var(--text);background:#1e293b;
+  transition:background .15s,border-color .15s,opacity .15s;
+}
+button:hover:not(:disabled){background:#28364c}
+button:disabled{opacity:.42;cursor:not-allowed}
+.btn-primary{background:#10b981;color:#052e20;border-color:#10b981}
+.btn-primary:hover:not(:disabled){background:#34d399}
+.btn-danger{background:rgba(239,68,68,.16);color:#fca5a5;border-color:rgba(239,68,68,.5)}
+.btn-danger:hover:not(:disabled){background:rgba(239,68,68,.26)}
+.btn-small{padding:4px 9px;font-size:11.5px;border-radius:7px}
+.btn-muted{background:#161e29;border-color:var(--border);color:#cbd5e1}
+.btn-muted.active-mute{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.55);color:#fcd34d}
+
+.banner{
+  padding:8px 12px;border-radius:9px;font-size:12.5px;
+  background:#1f1910;border:1px solid rgba(245,158,11,.4);color:#fde68a;
+  display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.banner.visible{display:flex}
+.banner.error{background:#231114;border-color:rgba(239,68,68,.45);color:#fecaca}
+
+.lanes{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;flex:1;
+}
+.lane{
+  background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--muted);
+  border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;
+  min-height:520px;max-height:calc(100vh - 188px);
+}
+.lane[data-lane="base"]{border-top-color:var(--base)}
+.lane[data-lane="baseline"]{border-top-color:var(--baseline)}
+.lane[data-lane="small"]{border-top-color:var(--small)}
+.lane.live-active{box-shadow:0 0 0 1px rgba(255,255,255,.14),0 14px 34px rgba(0,0,0,.45)}
+
+.lane-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.lane-title-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.lane-title{margin:0;font-size:15.5px;font-weight:700}
+.state-pill{
+  font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+  padding:2px 7px;border-radius:999px;background:#1d2634;color:var(--muted);
+}
+.state-pill.ready{background:rgba(148,163,184,.16);color:#cbd5e1}
+.state-pill.connecting{background:rgba(245,158,11,.2);color:#fcd34d}
+.state-pill.listening{background:rgba(16,185,129,.2);color:#6ee7b7}
+.state-pill.thinking{background:rgba(59,130,246,.22);color:#93c5fd}
+.state-pill.speaking{background:rgba(168,85,247,.24);color:#d8b4fe}
+.state-pill.error{background:rgba(239,68,68,.22);color:#fca5a5}
+
+.model-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.model-id{
+  display:inline-block;padding:2px 7px;border-radius:5px;
+  background:#0b1016;border:1px solid var(--border);color:#93c5fd;
+  font:11px/1.3 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  word-break:break-all;
+}
+.room-chip{
+  font:10.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  color:var(--muted);padding:2px 6px;border-radius:5px;background:#0b1016;border:1px solid #1c2635;
+}
+.room-chip.live{color:#6ee7b7;border-color:rgba(16,185,129,.4)}
+
+.controls-row{display:flex;align-items:center;gap:8px}
+.call-btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:7px 10px}
+.live-dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:none}
+.lane.live-active .live-dot{display:inline-block;animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+
+/* LiveKit-style E2E + STT / LLM / TTS split metrics */
+.lk-metrics{
+  background:var(--surface-2);border:1px solid var(--border);border-radius:10px;
+  padding:8px 10px;display:flex;flex-direction:column;gap:7px;
+}
+.e2e-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.e2e-left{display:flex;flex-direction:column;gap:1px}
+.kpi-label{
+  font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);
+}
+.e2e-nums{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.kpi-val{
+  font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:#f8fafc;line-height:1.15;
+}
+.kpi-avg{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.e2e-spark{width:110px;height:22px;display:block;flex-shrink:0}
+
+.stack-wrap{display:flex;flex-direction:column;gap:4px}
+.stack-track{
+  height:7px;border-radius:999px;background:#0a0f15;border:1px solid #1e293b;
+  overflow:hidden;display:flex;gap:1px;
+}
+.stack-seg{height:100%;transition:width .25s ease}
+.stack-seg.stt{background:var(--stt)}
+.stack-seg.llm{background:var(--llm)}
+.stack-seg.tts{background:var(--tts)}
+.stack-legend{
+  display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;
+  font-size:10.5px;color:#cbd5e1;font-variant-numeric:tabular-nums;
+}
+.stack-legend span{display:inline-flex;align-items:center;gap:4px}
+
+.stage-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stage-card{
+  background:var(--surface-3);border:1px solid #1f2b3b;border-radius:8px;
+  padding:6px 7px;display:flex;flex-direction:column;gap:2px;
+}
+.stage-card.stt{border-top:2px solid var(--stt)}
+.stage-card.llm{border-top:2px solid var(--llm)}
+.stage-card.tts{border-top:2px solid var(--tts)}
+.stage-val{font-size:14.5px;font-weight:700;font-variant-numeric:tabular-nums;color:#f8fafc}
+.stage-sub{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spark{width:100%;height:16px;display:block;margin-top:2px}
+
+.lane-book{
+  background:#0d121a;border:1px solid var(--border);border-radius:8px;
+  padding:5px 9px;font-size:11.5px;
+}
+.lane-book summary{cursor:pointer;font-weight:600;color:#cbd5e1}
+.book-list{margin-top:6px;display:flex;flex-direction:column;gap:4px;max-height:110px;overflow:auto}
+.res-card{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:5px 7px}
+.res-top{display:flex;justify-content:space-between;gap:6px;font-weight:600}
+.badge{
+  font-size:9.5px;font-weight:700;text-transform:uppercase;padding:1px 6px;border-radius:999px;
+  background:rgba(16,185,129,.2);color:#6ee7b7;
+}
+.badge.cancelled{background:rgba(239,68,68,.2);color:#fca5a5}
+.res-meta{color:var(--muted);margin-top:2px;font-size:11px}
+
+.timeline-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:2px 2px 0;font-size:11px;color:var(--muted);
+}
+.timeline-bar strong{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}
+.timeline-filters{display:flex;align-items:center;gap:10px}
+.filter-chk{display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:#cbd5e1;font-size:11px;user-select:none}
+.filter-chk input{margin:0;accent-color:#3b82f6;cursor:pointer}
+
+.transcript{
+  flex:1;overflow:auto;padding:4px 2px;display:flex;flex-direction:column;gap:7px;
+  scroll-behavior:smooth;
+}
+.transcript.hide-llm .llm-card{display:none}
+.transcript.hide-tools .tool-card{display:none}
+.empty-hint{color:var(--muted);font-size:12.5px;margin:4px 0}
+
+.msg{display:flex;flex-direction:column;gap:3px;max-width:95%}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.msg.assistant{align-self:flex-start;align-items:flex-start}
+.msg-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10px;color:var(--muted)}
+.msg-role{font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.lat-pill{
+  padding:1px 6px;border-radius:999px;background:#172130;border:1px solid var(--border);
+  color:#cbd5e1;font-variant-numeric:tabular-nums;font-weight:600;
+}
+.lat-pill.stt{border-color:rgba(6,182,212,.45);color:#67e8f9;background:rgba(6,182,212,.09)}
+.lat-pill.llm{border-color:rgba(59,130,246,.45);color:#93c5fd;background:rgba(59,130,246,.1)}
+.lat-pill.tts{border-color:rgba(168,85,247,.45);color:#d8b4fe;background:rgba(168,85,247,.1)}
+.lat-pill.e2e{border-color:rgba(16,185,129,.45);color:#6ee7b7;background:rgba(16,185,129,.1)}
+
+.bubble{
+  padding:7px 10px;border-radius:10px;font-size:13px;line-height:1.4;
+  white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.msg.user .bubble{background:#1b2636;border:1px solid #2b3b52;color:#f1f5f9}
+.msg.user.interim .bubble{opacity:.7;font-style:italic;border-style:dashed}
+.msg.assistant .bubble{background:#0b1016;border:1px solid var(--border);color:#e2e8f0}
+
+.turn-bar{
+  width:100%;min-width:170px;height:4px;border-radius:999px;overflow:hidden;
+  display:flex;gap:1px;background:#161e29;margin-top:2px;
+}
+.turn-bar span{height:100%}
+.turn-bar .stt{background:var(--stt)}
+.turn-bar .llm{background:var(--llm)}
+.turn-bar .tts{background:var(--tts)}
+
+.event-card{
+  align-self:stretch;border-radius:8px;padding:5px 8px;font-size:11px;
+  background:#0c121a;border:1px solid #202d3f;
+}
+.event-card summary{
+  cursor:pointer;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  font-weight:600;color:#cbd5e1;list-style:none;
+}
+.event-card summary::-webkit-details-marker{display:none}
+.ev-badge{
+  font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+  padding:1px 5px;border-radius:4px;
+}
+.llm-card{border-left:3px solid var(--llm)}
+.llm-card .ev-badge{background:rgba(59,130,246,.2);color:#93c5fd}
+.tool-card{border-left:3px solid var(--tool)}
+.tool-card .ev-badge{background:rgba(245,158,11,.2);color:#fcd34d}
+.ev-mono{
+  font:11px/1.3 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  color:#e2e8f0;font-variant-numeric:tabular-nums;
+}
+.ev-muted{color:var(--muted);font-variant-numeric:tabular-nums}
+.ev-chip{
+  margin-left:auto;font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:999px;
+  font-variant-numeric:tabular-nums;
+}
+.ev-chip.ok{background:rgba(16,185,129,.18);color:#6ee7b7}
+.ev-chip.err{background:rgba(239,68,68,.2);color:#fca5a5}
+.ev-chip.reas{background:rgba(245,158,11,.2);color:#fcd34d}
+.event-card pre{
+  margin:5px 0 0;padding:6px;border-radius:6px;background:#070a0f;color:#cbd5e1;
+  font:10.5px/1.35 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  white-space:pre-wrap;overflow-wrap:anywhere;
+}
+
+.prompts-bar{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:8px 12px;display:flex;flex-direction:column;gap:6px;
+}
+.prompts-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.prompts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.prompt-card{
+  background:var(--surface-2);border:1px solid var(--border);border-radius:7px;
+  padding:6px 8px;font-size:11.5px;color:#cbd5e1;
+}
+.prompt-card strong{display:block;color:#f8fafc;margin-bottom:1px;font-size:11px}
+.audio-sink{display:none}
+
+@media(max-width:960px){
+  .lanes{grid-template-columns:1fr}
+  .lane{max-height:none;min-height:460px}
+  .prompts-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1>Bistro Verbena · 3-Way Live Voice Compare</h1>
+      <div class="subhead">
+        <span>LiveKit Agents Inspector</span>
+        <span class="pipe-badge" id="pipe-stt">STT: Gradium EU</span>
+        <span class="pipe-badge" id="pipe-tts">TTS: Gradium EU</span>
+        <span class="pipe-badge" id="pipe-nc">NC: ai-coustics</span>
+        <span class="pipe-badge" id="pipe-agent">Agent: bistro-voice-compare</span>
+        <a class="pipe-badge link" href="https://cloud.livekit.io" target="_blank" rel="noopener">LiveKit Cloud ↗</a>
+        <div class="legend-row">
+          <span class="legend-item"><i class="swatch stt"></i>STT/EOU</span>
+          <span class="legend-item"><i class="swatch llm"></i>LLM</span>
+          <span class="legend-item"><i class="swatch tts"></i>TTS</span>
+          <span class="legend-item"><i class="swatch tool"></i>Tool</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="mute-btn" class="btn-muted" disabled>Mute mic</button>
+      <button type="button" id="clear-all-btn" class="btn-muted">Clear all</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="status"></div>
+
+  <section class="lanes" id="lanes">
+    <article class="lane" data-lane="base">
+      <div class="lane-head">
+        <div>
+          <div class="lane-title-row">
+            <h2 class="lane-title" data-label>Qwen3.5-4B Base</h2>
+            <span class="state-pill" data-state>Loading</span>
+          </div>
+          <div class="model-row">
+            <code class="model-id" data-model>unconfigured</code>
+            <span class="room-chip" data-room>room: idle</span>
+          </div>
+        </div>
+        <button type="button" class="btn-muted btn-small" data-clear>Clear</button>
+      </div>
+      <div class="controls-row">
+        <button type="button" class="btn-primary call-btn" data-call disabled>
+          <span class="live-dot"></span><span data-call-label>Start voice call</span>
+        </button>
+      </div>
+      <div class="lk-metrics">
+        <div class="e2e-head">
+          <div class="e2e-left">
+            <span class="kpi-label">E2E Latency (p95)</span>
+            <div class="e2e-nums">
+              <span class="kpi-val" data-e2e>—</span>
+              <span class="kpi-avg" data-e2e-avg>last — · avg —</span>
+              <span class="kpi-avg" data-turns>Turns: 0</span>
+            </div>
+          </div>
+          <svg class="e2e-spark" viewBox="0 0 110 22" preserveAspectRatio="none" data-e2e-spark></svg>
+        </div>
+        <div class="stack-wrap">
+          <div class="stack-track" data-stack-track>
+            <div class="stack-seg stt" data-stack-stt style="width:0%"></div>
+            <div class="stack-seg llm" data-stack-llm style="width:0%"></div>
+            <div class="stack-seg tts" data-stack-tts style="width:0%"></div>
+          </div>
+          <div class="stack-legend" data-stack-legend><span>STT/EOU —</span><span>LLM —</span><span>TTS —</span></div>
+        </div>
+        <div class="stage-grid">
+          <div class="stage-card stt">
+            <span class="kpi-label">STT / EOU (p95)</span>
+            <span class="stage-val" data-stt-p95>—</span>
+            <span class="stage-sub" data-stt-sub>eou — · stt —</span>
+            <svg class="spark" viewBox="0 0 90 16" preserveAspectRatio="none" data-stt-spark></svg>
+          </div>
+          <div class="stage-card llm">
+            <span class="kpi-label">LLM TTFT (p95)</span>
+            <span class="stage-val" data-ttft>—</span>
+            <span class="stage-sub" data-ttft-avg>last — · dur —</span>
+            <svg class="spark" viewBox="0 0 90 16" preserveAspectRatio="none" data-ttft-spark></svg>
+          </div>
+          <div class="stage-card tts">
+            <span class="kpi-label">TTS TTFB (p95)</span>
+            <span class="stage-val" data-ttfb>—</span>
+            <span class="stage-sub" data-ttfb-avg>last — · avg —</span>
+            <svg class="spark" viewBox="0 0 90 16" preserveAspectRatio="none" data-ttfb-spark></svg>
+          </div>
+        </div>
+      </div>
+      <details class="lane-book">
+        <summary data-book-summary>Reservation book (2)</summary>
+        <div class="book-list" data-book-list></div>
+      </details>
+      <div class="timeline-bar">
+        <strong>Transcript · LLM · Tools</strong>
+        <div class="timeline-filters">
+          <label class="filter-chk"><input type="checkbox" checked data-toggle-llm>LLM calls</label>
+          <label class="filter-chk"><input type="checkbox" checked data-toggle-tools>Tools</label>
+        </div>
+      </div>
+      <div class="transcript" data-transcript>
+        <p class="empty-hint">Click <strong>Start voice call</strong> to talk to this agent over LiveKit.</p>
+      </div>
+      <div class="audio-sink" data-audio></div>
+    </article>
+
+    <article class="lane" data-lane="baseline">
+      <div class="lane-head">
+        <div>
+          <div class="lane-title-row">
+            <h2 class="lane-title" data-label>GPT-6 Luna</h2>
+            <span class="state-pill" data-state>Loading</span>
+          </div>
+          <div class="model-row">
+            <code class="model-id" data-model>unconfigured</code>
+            <span class="room-chip" data-room>room: idle</span>
+          </div>
+        </div>
+        <button type="button" class="btn-muted btn-small" data-clear>Clear</button>
+      </div>
+      <div class="controls-row">
+        <button type="button" class="btn-primary call-btn" data-call disabled>
+          <span class="live-dot"></span><span data-call-label>Start voice call</span>
+        </button>
+      </div>
+      <div class="lk-metrics">
+        <div class="e2e-head">
+          <div class="e2e-left">
+            <span class="kpi-label">E2E Latency (p95)</span>
+            <div class="e2e-nums">
+              <span class="kpi-val" data-e2e>—</span>
+              <span class="kpi-avg" data-e2e-avg>last — · avg —</span>
+              <span class="kpi-avg" data-turns>Turns: 0</span>
+            </div>
+          </div>
+          <svg class="e2e-spark" viewBox="0 0 110 22" preserveAspectRatio="none" data-e2e-spark></svg>
+        </div>
+        <div class="stack-wrap">
+          <div class="stack-track" data-stack-track>
+            <div class="stack-seg stt" data-stack-stt style="width:0%"></div>
+            <div class="stack-seg llm" data-stack-llm style="width:0%"></div>
+            <div class="stack-seg tts" data-stack-tts style="width:0%"></div>
+          </div>
+          <div class="stack-legend" data-stack-legend><span>STT/EOU —</span><span>LLM —</span><span>TTS —</span></div>
+        </div>
+        <div class="stage-grid">
+          <div class="stage-card stt">
+            <span class="kpi-label">STT / EOU (p95)</span>
+            <span class="stage-val" data-stt-p95>—</span>
+            <span class="stage-sub" data-stt-sub>eou — · stt —</span>
+            <svg class="spark" viewBox="0 0 90 16" preserveAspectRatio="none" data-stt-spark></svg>
+          </div>
+          <div class="stage-card llm">
+            <span class="kpi-label">LLM TTFT (p95)</span>
+            <span class="stage-val" data-ttft>—</span>
+            <span class="stage-sub" data-ttft-avg>last — · dur —</span>
+            <svg class="spark" viewBox="0 0 90 16" preserveAspectRatio="none" data-ttft-spark></svg>
+          </div>
+          <div class="stage-card tts">
+            <span class="kpi-label">TTS TTFB (p95)</span>
+            <span class="stage-val" data-ttfb>—</span>
+            <span class="stage-sub" data-ttfb-avg>last — · avg —</span>
+            <svg class="spark" viewBox="0 0 90 16" preserveAspectRatio="none" data-ttfb-spark></svg>
+          </div>
+        </div>
+      </div>
+      <details class="lane-book">
+        <summary data-book-summary>Reservation book (2)</summary>
+        <div class="book-list" data-book-list></div>
+      </details>
+      <div class="timeline-bar">
+        <strong>Transcript · LLM · Tools</strong>
+        <div class="timeline-filters">
+          <label class="filter-chk"><input type="checkbox" checked data-toggle-llm>LLM calls</label>
+          <label class="filter-chk"><input type="checkbox" checked data-toggle-tools>Tools</label>
+        </div>
+      </div>
+      <div class="transcript" data-transcript>
+        <p class="empty-hint">Click <strong>Start voice call</strong> to talk to this agent over LiveKit.</p>
+      </div>
+      <div class="audio-sink" data-audio></div>
+    </article>
+
+    <article class="lane" data-lane="small">
+      <div class="lane-head">
+        <div>
+          <div class="lane-title-row">
+            <h2 class="lane-title" data-label>Qwen3.5-4B Voice SFT+RL</h2>
+            <span class="state-pill" data-state>Loading</span>
+          </div>
+          <div class="model-row">
+            <code class="model-id" data-model>unconfigured</code>
+            <span class="room-chip" data-room>room: idle</span>
+          </div>
+        </div>
+        <button type="button" class="btn-muted btn-small" data-clear>Clear</button>
+      </div>
+      <div class="controls-row">
+        <button type="button" class="btn-primary call-btn" data-call disabled>
+          <span class="live-dot"></span><span data-call-label>Start voice call</span>
+        </button>
+      </div>
+      <div class="lk-metrics">
+        <div class="e2e-head">
+          <div class="e2e-left">
+            <span class="kpi-label">E2E Latency (p95)</span>
+            <div class="e2e-nums">
+              <span class="kpi-val" data-e2e>—</span>
+              <span class="kpi-avg" data-e2e-avg>last — · avg —</span>
+              <span class="kpi-avg" data-turns>Turns: 0</span>
+            </div>
+          </div>
+          <svg class="e2e-spark" viewBox="0 0 110 22" preserveAspectRatio="none" data-e2e-spark></svg>
+        </div>
+        <div class="stack-wrap">
+          <div class="stack-track" data-stack-track>
+            <div class="stack-seg stt" data-stack-stt style="width:0%"></div>
+            <div class="stack-seg llm" data-stack-llm style="width:0%"></div>
+            <div class="stack-seg tts" data-stack-tts style="width:0%"></div>
+          </div>
+          <div class="stack-legend" data-stack-legend><span>STT/EOU —</span><span>LLM —</span><span>TTS —</span></div>
+        </div>
+        <div class="stage-grid">
+          <div class="stage-card stt">
+            <span class="kpi-label">STT / EOU (p95)</span>
+            <span class="stage-val" data-stt-p95>—</span>
+            <span class="stage-sub" data-stt-sub>eou — · stt —</span>
+            <svg class="spark" viewBox="0 0 90 16" preserveAspectRatio="none" data-stt-spark></svg>
+          </div>
+          <div class="stage-card llm">
+            <span class="kpi-label">LLM TTFT (p95)</span>
+            <span class="stage-val" data-ttft>—</span>
+            <span class="stage-sub" data-ttft-avg>last — · dur —</span>
+            <svg class="spark" viewBox="0 0 90 16" preserveAspectRatio="none" data-ttft-spark></svg>
+          </div>
+          <div class="stage-card tts">
+            <span class="kpi-label">TTS TTFB (p95)</span>
+            <span class="stage-val" data-ttfb>—</span>
+            <span class="stage-sub" data-ttfb-avg>last — · avg —</span>
+            <svg class="spark" viewBox="0 0 90 16" preserveAspectRatio="none" data-ttfb-spark></svg>
+          </div>
+        </div>
+      </div>
+      <details class="lane-book">
+        <summary data-book-summary>Reservation book (2)</summary>
+        <div class="book-list" data-book-list></div>
+      </details>
+      <div class="timeline-bar">
+        <strong>Transcript · LLM · Tools</strong>
+        <div class="timeline-filters">
+          <label class="filter-chk"><input type="checkbox" checked data-toggle-llm>LLM calls</label>
+          <label class="filter-chk"><input type="checkbox" checked data-toggle-tools>Tools</label>
+        </div>
+      </div>
+      <div class="transcript" data-transcript>
+        <p class="empty-hint">Click <strong>Start voice call</strong> to talk to this agent over LiveKit.</p>
+      </div>
+      <div class="audio-sink" data-audio></div>
+    </article>
+  </section>
+
+  <section class="prompts-bar">
+    <div class="prompts-title">Spoken voice test script (try the same phrasing across all 3 LiveKit agents)</div>
+    <div class="prompts-grid">
+      <div class="prompt-card"><strong>1. Spoken phone digits</strong>"Book two guests tomorrow at 7 p.m., phone five five five zero four two one."</div>
+      <div class="prompt-card"><strong>2. Closed Monday</strong>"Actually, can we move that to Monday May 18th instead?"</div>
+      <div class="prompt-card"><strong>3. Allergy + confirm</strong>"Make it Sunday May 17th at 6:30 p.m., severe peanut allergy."</div>
+      <div class="prompt-card"><strong>4. Lookup &amp; verify</strong>"Update my booking VB-1042 for Alex Rivera to add a patio table note."</div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+<script>
+const LANES = {};
+const DEFAULT_BOOK = {
+  VB_1042: { confirmation_id: "VB-1042", guest_name: "Alex Rivera", phone: "555-0142", date: "2026-05-16", time: "19:00", party_size: 2, notes: "", status: "confirmed" },
+  VB_1088: { confirmation_id: "VB-1088", guest_name: "Maya Chen", phone: "555-0188", date: "2026-05-15", time: "18:30", party_size: 3, notes: "", status: "confirmed" },
+};
+
+let activeLaneId = null;
+let activeRoom = null;
+let micMuted = false;
+let voiceReady = false;
+
+const bannerEl = document.getElementById("banner");
+const muteBtn = document.getElementById("mute-btn");
+const clearAllBtn = document.getElementById("clear-all-btn");
+
+function showBanner(msg, isError) {
+  bannerEl.textContent = msg;
+  bannerEl.className = isError ? "banner visible error" : "banner visible";
+}
+
+function hideBanner() {
+  bannerEl.className = "banner";
+  bannerEl.textContent = "";
+}
+
+function fmtMs(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  return `${Math.round(Number(v)).toLocaleString()} ms`;
+}
+
+function drawSparkline(svg, values, color, w, h) {
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  if (!values || values.length === 0) return;
+  const pad = 2;
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = max - min || 1;
+  const pts = values.map((v, i) => {
+    const x = values.length === 1 ? w / 2 : (i / (values.length - 1)) * (w - pad * 2) + pad;
+    const y = h - pad - ((v - min) / span) * (h - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const ns = "http://www.w3.org/2000/svg";
+  if (pts.length > 1) {
+    const poly = document.createElementNS(ns, "polyline");
+    poly.setAttribute("fill", "none");
+    poly.setAttribute("stroke", color);
+    poly.setAttribute("stroke-width", "1.6");
+    poly.setAttribute("points", pts.join(" "));
+    svg.appendChild(poly);
+  }
+  const last = pts[pts.length - 1].split(",");
+  const dot = document.createElementNS(ns, "circle");
+  dot.setAttribute("cx", last[0]);
+  dot.setAttribute("cy", last[1]);
+  dot.setAttribute("r", "2.2");
+  dot.setAttribute("fill", color);
+  svg.appendChild(dot);
+}
+
+function setLaneState(laneId, text, cssClass) {
+  const lane = LANES[laneId];
+  if (!lane) return;
+  lane.stateEl.textContent = text;
+  lane.stateEl.className = `state-pill ${cssClass || ""}`;
+}
+
+function renderBook(laneId, book) {
+  const lane = LANES[laneId];
+  if (!lane) return;
+  const map = (book && book.reservations) ? book.reservations : DEFAULT_BOOK;
+  const entries = Object.values(map).sort((a, b) =>
+    (a.date + a.time + a.confirmation_id).localeCompare(b.date + b.time + b.confirmation_id)
+  );
+  lane.bookSummaryEl.textContent = `Reservation book (${entries.length})`;
+  while (lane.bookListEl.firstChild) lane.bookListEl.removeChild(lane.bookListEl.firstChild);
+  for (const r of entries) {
+    const card = document.createElement("div");
+    card.className = "res-card";
+    const top = document.createElement("div");
+    top.className = "res-top";
+    const left = document.createElement("span");
+    left.textContent = `${r.confirmation_id} · ${r.guest_name}`;
+    const badge = document.createElement("span");
+    badge.className = `badge ${r.status === "cancelled" ? "cancelled" : ""}`;
+    badge.textContent = r.status;
+    top.appendChild(left);
+    top.appendChild(badge);
+    const meta = document.createElement("div");
+    meta.className = "res-meta";
+    meta.textContent = `${r.date} ${r.time} · ${r.party_size} guests · ${r.phone}${r.notes ? " · " + r.notes : ""}`;
+    card.appendChild(top);
+    card.appendChild(meta);
+    lane.bookListEl.appendChild(card);
+  }
+}
+
+function stageWidths(sttEouMs, llmMs, ttsMs) {
+  const s = Math.max(0, Number(sttEouMs) || 0);
+  const l = Math.max(0, Number(llmMs) || 0);
+  const t = Math.max(0, Number(ttsMs) || 0);
+  const total = s + l + t;
+  if (total <= 0) return [0, 0, 0];
+  return [
+    (s / total) * 100,
+    (l / total) * 100,
+    (t / total) * 100,
+  ];
+}
+
+function renderLaneStack(lane, breakdown) {
+  const bd = breakdown || {};
+  const sttEou = bd.eou_ms ?? bd.stt_ms ?? lane.lastMetrics?.eou_ms ?? lane.lastMetrics?.stt_ms;
+  const llmMs = bd.llm_ttft_ms ?? lane.lastMetrics?.llm_ttft_ms;
+  const ttsMs = bd.tts_ttfb_ms ?? lane.lastMetrics?.tts_ttfb_ms;
+  const [ws, wl, wt] = stageWidths(sttEou, llmMs, ttsMs);
+  lane.stackSttEl.style.width = `${ws.toFixed(1)}%`;
+  lane.stackLlmEl.style.width = `${wl.toFixed(1)}%`;
+  lane.stackTtsEl.style.width = `${wt.toFixed(1)}%`;
+  lane.stackSttEl.title = `STT/EOU: ${fmtMs(sttEou)}`;
+  lane.stackLlmEl.title = `LLM TTFT: ${fmtMs(llmMs)}`;
+  lane.stackTtsEl.title = `TTS TTFB: ${fmtMs(ttsMs)}`;
+  lane.stackLegendEl.innerHTML = "";
+  const items = [
+    ["stt", `STT/EOU ${fmtMs(sttEou)}`],
+    ["llm", `LLM ${fmtMs(llmMs)}${bd.llm_duration_ms != null ? " (dur " + fmtMs(bd.llm_duration_ms) + ")" : ""}`],
+    ["tts", `TTS ${fmtMs(ttsMs)}`],
+  ];
+  for (const [cls, txt] of items) {
+    const span = document.createElement("span");
+    const dot = document.createElement("i");
+    dot.className = `swatch ${cls}`;
+    span.appendChild(dot);
+    span.appendChild(document.createTextNode(txt));
+    lane.stackLegendEl.appendChild(span);
+  }
+}
+
+function updateMetrics(laneId, data) {
+  const lane = LANES[laneId];
+  if (!lane) return;
+  lane.lastMetrics = data;
+  const bd = data.turn_breakdown || {};
+  lane.turnMetrics = (data.llm_ttft_ms != null || data.e2e_ms != null || data.eou_ms != null || data.tts_ttfb_ms != null)
+    ? { ...bd, ...data }
+    : null;
+
+  lane.e2eEl.textContent = fmtMs(data.p95_e2e_ms ?? data.e2e_ms);
+  lane.e2eAvgEl.textContent = `last ${fmtMs(data.e2e_ms)} · avg ${fmtMs(data.avg_e2e_ms)}`;
+  lane.turnsEl.textContent = `Turns: ${data.turn_count || 0}`;
+
+  const sttMain = data.p95_eou_ms ?? data.eou_ms ?? data.p95_stt_ms ?? data.stt_ms;
+  lane.sttP95El.textContent = fmtMs(sttMain);
+  lane.sttSubEl.textContent = `eou ${fmtMs(data.eou_ms)} · stt ${fmtMs(data.stt_ms)}`;
+
+  lane.ttftEl.textContent = fmtMs(data.p95_llm_ttft_ms ?? data.llm_ttft_ms);
+  lane.ttftAvgEl.textContent = `last ${fmtMs(data.llm_ttft_ms)} · dur ${fmtMs(data.llm_duration_ms)}`;
+
+  lane.ttfbEl.textContent = fmtMs(data.p95_tts_ttfb_ms ?? data.tts_ttfb_ms);
+  lane.ttfbAvgEl.textContent = `last ${fmtMs(data.tts_ttfb_ms)} · avg ${fmtMs(data.avg_tts_ttfb_ms)}`;
+
+  drawSparkline(lane.e2eSparkEl, data.e2e_history || [], "#10b981", 110, 22);
+  drawSparkline(lane.sttSparkEl, (data.eou_history && data.eou_history.length ? data.eou_history : data.stt_history) || [], "#06b6d4", 90, 16);
+  drawSparkline(lane.ttftSparkEl, data.llm_ttft_history || [], "#3b82f6", 90, 16);
+  drawSparkline(lane.ttfbSparkEl, data.tts_ttfb_history || [], "#a855f7", 90, 16);
+  renderLaneStack(lane, bd);
+
+  if (lane.lastFinalUserMetaEl && (data.eou_ms != null || data.stt_ms != null)) {
+    stampUserEouPill(lane.lastFinalUserMetaEl, data.eou_ms, data.stt_ms);
+  }
+  if (lane.lastAssistantMetaEl && (data.llm_ttft_ms != null || data.e2e_ms != null || data.tts_ttfb_ms != null)) {
+    stampTurnBreakdown(lane.lastAssistantMetaEl, lane.lastAssistantTurnWrap, {
+      stt_ms: bd.stt_ms ?? data.stt_ms,
+      eou_ms: bd.eou_ms ?? data.eou_ms,
+      llm_ttft_ms: bd.llm_ttft_ms ?? data.llm_ttft_ms,
+      llm_duration_ms: bd.llm_duration_ms ?? data.llm_duration_ms,
+      tts_ttfb_ms: bd.tts_ttfb_ms ?? data.tts_ttfb_ms,
+      e2e_ms: data.e2e_ms,
+    });
+  }
+}
+
+function stampUserEouPill(metaEl, eouMs, sttMs) {
+  for (const old of metaEl.querySelectorAll(".lat-pill")) old.remove();
+  if (eouMs == null && sttMs == null) return;
+  const p = document.createElement("span");
+  p.className = "lat-pill stt";
+  p.textContent = eouMs != null
+    ? `EOU ${fmtMs(eouMs)}${sttMs != null ? " · STT " + fmtMs(sttMs) : ""}`
+    : `STT ${fmtMs(sttMs)}`;
+  metaEl.appendChild(p);
+}
+
+function stampTurnBreakdown(metaEl, wrapEl, bd) {
+  for (const old of metaEl.querySelectorAll(".lat-pill")) old.remove();
+  const sttEou = bd.eou_ms ?? bd.stt_ms;
+  const pills = [
+    ["stt", sttEou != null ? `STT/EOU ${fmtMs(sttEou)}` : null],
+    ["llm", bd.llm_ttft_ms != null ? `LLM ${fmtMs(bd.llm_ttft_ms)}` : null],
+    ["tts", bd.tts_ttfb_ms != null ? `TTS ${fmtMs(bd.tts_ttfb_ms)}` : null],
+    ["e2e", bd.e2e_ms != null ? `E2E ${fmtMs(bd.e2e_ms)}` : null],
+  ];
+  for (const [cls, txt] of pills) {
+    if (!txt) continue;
+    const p = document.createElement("span");
+    p.className = `lat-pill ${cls}`;
+    p.textContent = txt;
+    metaEl.appendChild(p);
+  }
+  if (wrapEl) {
+    for (const old of wrapEl.querySelectorAll(".turn-bar")) old.remove();
+    const [ws, wl, wt] = stageWidths(sttEou, bd.llm_ttft_ms, bd.tts_ttfb_ms);
+    if (ws + wl + wt > 0) {
+      const bar = document.createElement("div");
+      bar.className = "turn-bar";
+      bar.title = `STT/EOU ${fmtMs(sttEou)} | LLM TTFT ${fmtMs(bd.llm_ttft_ms)} | TTS TTFB ${fmtMs(bd.tts_ttfb_ms)}`;
+      for (const [cls, w] of [["stt", ws], ["llm", wl], ["tts", wt]]) {
+        const seg = document.createElement("span");
+        seg.className = cls;
+        seg.style.width = `${w.toFixed(1)}%`;
+        bar.appendChild(seg);
+      }
+      wrapEl.appendChild(bar);
+    }
+  }
+}
+
+function appendTranscript(laneId, msg) {
+  const lane = LANES[laneId];
+  if (!lane) return;
+  for (const hint of lane.transcriptEl.querySelectorAll(".empty-hint")) hint.remove();
+
+  if (msg.role === "user" && !msg.is_final) {
+    if (!lane.interimEl) {
+      const wrap = document.createElement("div");
+      wrap.className = "msg user interim";
+      const meta = document.createElement("div");
+      meta.className = "msg-meta";
+      const role = document.createElement("span");
+      role.className = "msg-role";
+      role.textContent = "Caller (listening…)";
+      meta.appendChild(role);
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      wrap.appendChild(meta);
+      wrap.appendChild(bubble);
+      lane.transcriptEl.appendChild(wrap);
+      lane.interimEl = wrap;
+    }
+    lane.interimEl.querySelector(".bubble").textContent = msg.text;
+    lane.transcriptEl.scrollTop = lane.transcriptEl.scrollHeight;
+    return;
+  }
+
+  if (msg.role === "user" && lane.interimEl) {
+    lane.interimEl.remove();
+    lane.interimEl = null;
+  }
+
+  if (msg.item_id && lane.seenItems.has(msg.item_id)) {
+    const existing = lane.seenItems.get(msg.item_id);
+    existing.querySelector(".bubble").textContent = msg.text;
+    return;
+  }
+
+  if (
+    msg.role === "user"
+    && lane.lastFinalUserEl
+    && !lane.lastFinalUserHasId
+    && lane.lastFinalUserText === msg.text
+  ) {
+    lane.lastFinalUserEl.querySelector(".bubble").textContent = msg.text;
+    if (msg.item_id) {
+      lane.seenItems.set(msg.item_id, lane.lastFinalUserEl);
+      lane.lastFinalUserHasId = true;
+    }
+    return;
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = `msg ${msg.role}`;
+  const meta = document.createElement("div");
+  meta.className = "msg-meta";
+  const role = document.createElement("span");
+  role.className = "msg-role";
+  role.textContent = msg.role === "user" ? "Caller" : lane.label;
+  meta.appendChild(role);
+
+  if (msg.role === "user" && msg.is_final) {
+    lane.lastAssistantMetaEl = null;
+    lane.lastAssistantTurnWrap = null;
+  }
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = msg.text;
+  wrap.appendChild(meta);
+  wrap.appendChild(bubble);
+
+  if (msg.role === "assistant") {
+    lane.lastFinalUserEl = null;
+    lane.lastFinalUserMetaEl = null;
+    lane.lastFinalUserText = null;
+    lane.lastFinalUserHasId = false;
+    if (msg.turn_reply !== false) {
+      lane.lastAssistantMetaEl = meta;
+      lane.lastAssistantTurnWrap = wrap;
+      const bd = {
+        stt_ms: msg.stt_ms ?? lane.turnMetrics?.stt_ms ?? lane.lastMetrics?.stt_ms,
+        eou_ms: msg.eou_ms ?? lane.turnMetrics?.eou_ms ?? lane.lastMetrics?.eou_ms,
+        llm_ttft_ms: msg.llm_ttft_ms ?? lane.turnMetrics?.llm_ttft_ms ?? lane.lastMetrics?.llm_ttft_ms,
+        llm_duration_ms: msg.llm_duration_ms ?? lane.turnMetrics?.llm_duration_ms ?? lane.lastMetrics?.llm_duration_ms,
+        tts_ttfb_ms: msg.tts_ttfb_ms ?? lane.turnMetrics?.tts_ttfb_ms ?? lane.lastMetrics?.tts_ttfb_ms,
+        e2e_ms: msg.e2e_ms ?? lane.turnMetrics?.e2e_ms ?? lane.lastMetrics?.e2e_ms,
+      };
+      if (bd.llm_ttft_ms != null || bd.e2e_ms != null || bd.eou_ms != null || bd.tts_ttfb_ms != null) {
+        stampTurnBreakdown(meta, wrap, bd);
+      }
+    }
+  }
+
+  lane.transcriptEl.appendChild(wrap);
+  if (msg.item_id) lane.seenItems.set(msg.item_id, wrap);
+  if (msg.role === "user") {
+    lane.lastFinalUserEl = wrap;
+    lane.lastFinalUserMetaEl = meta;
+    lane.lastFinalUserText = msg.text;
+    lane.lastFinalUserHasId = Boolean(msg.item_id);
+  }
+  lane.transcriptEl.scrollTop = lane.transcriptEl.scrollHeight;
+}
+
+function appendLlmCall(laneId, call) {
+  const lane = LANES[laneId];
+  if (!lane || !call) return;
+  for (const hint of lane.transcriptEl.querySelectorAll(".empty-hint")) hint.remove();
+  const det = document.createElement("details");
+  det.className = "event-card llm-card";
+  const sum = document.createElement("summary");
+
+  const badge = document.createElement("span");
+  badge.className = "ev-badge";
+  badge.textContent = `LLM #${call.call_index || 1}`;
+  sum.appendChild(badge);
+
+  const timing = document.createElement("span");
+  timing.className = "ev-mono";
+  timing.textContent = `TTFT ${fmtMs(call.ttft_ms)} · dur ${fmtMs(call.duration_ms)}`;
+  sum.appendChild(timing);
+
+  const toks = (call.prompt_tokens || 0) + (call.completion_tokens || 0);
+  if (toks > 0 || call.tokens_per_second != null) {
+    const info = document.createElement("span");
+    info.className = "ev-muted";
+    const parts = [];
+    if (call.completion_tokens) parts.push(`${call.completion_tokens} out`);
+    if (call.tokens_per_second != null) parts.push(`${call.tokens_per_second} tok/s`);
+    info.textContent = parts.join(" · ");
+    sum.appendChild(info);
+  }
+
+  if (call.reasoning_tokens && call.reasoning_tokens > 0) {
+    const chip = document.createElement("span");
+    chip.className = "ev-chip reas";
+    chip.textContent = `reas ${call.reasoning_tokens} tok`;
+    sum.appendChild(chip);
+  }
+
+  const pre = document.createElement("pre");
+  pre.textContent = JSON.stringify({
+    label: call.label || lane.modelEl.textContent,
+    ttft_ms: call.ttft_ms,
+    duration_ms: call.duration_ms,
+    prompt_tokens: call.prompt_tokens,
+    prompt_cached_tokens: call.prompt_cached_tokens,
+    completion_tokens: call.completion_tokens,
+    reasoning_tokens: call.reasoning_tokens,
+    tokens_per_second: call.tokens_per_second,
+  }, null, 2);
+
+  det.appendChild(sum);
+  det.appendChild(pre);
+  lane.transcriptEl.appendChild(det);
+  lane.transcriptEl.scrollTop = lane.transcriptEl.scrollHeight;
+}
+
+function formatArgsPreview(args) {
+  if (!args || typeof args !== "object") return String(args || "");
+  return Object.entries(args)
+    .map(([k, v]) => `${k}=${typeof v === "string" ? JSON.stringify(v) : String(v)}`)
+    .join(", ");
+}
+
+function appendTools(laneId, calls) {
+  const lane = LANES[laneId];
+  if (!lane || !calls || !calls.length) return;
+  for (const hint of lane.transcriptEl.querySelectorAll(".empty-hint")) hint.remove();
+  for (const c of calls) {
+    const det = document.createElement("details");
+    det.className = "event-card tool-card";
+    const sum = document.createElement("summary");
+
+    const badge = document.createElement("span");
+    badge.className = "ev-badge";
+    badge.textContent = "Tool";
+    sum.appendChild(badge);
+
+    const fn = document.createElement("span");
+    fn.className = "ev-mono";
+    fn.textContent = `${c.name}(${formatArgsPreview(c.arguments)})`;
+    sum.appendChild(fn);
+
+    const statusChip = document.createElement("span");
+    const isErr = Boolean(c.is_error || (c.output && c.output.error));
+    statusChip.className = `ev-chip ${isErr ? "err" : "ok"}`;
+    statusChip.textContent = isErr ? "ERR" : "OK";
+    sum.appendChild(statusChip);
+
+    const pre = document.createElement("pre");
+    pre.textContent = JSON.stringify({ arguments: c.arguments, output: c.output }, null, 2);
+    det.appendChild(sum);
+    det.appendChild(pre);
+    lane.transcriptEl.appendChild(det);
+  }
+  lane.transcriptEl.scrollTop = lane.transcriptEl.scrollHeight;
+}
+
+function clearLane(laneId) {
+  const lane = LANES[laneId];
+  if (!lane) return;
+  lane.interimEl = null;
+  lane.lastAssistantMetaEl = null;
+  lane.lastAssistantTurnWrap = null;
+  lane.lastFinalUserEl = null;
+  lane.lastFinalUserMetaEl = null;
+  lane.lastFinalUserText = null;
+  lane.lastFinalUserHasId = false;
+  lane.lastMetrics = null;
+  lane.turnMetrics = null;
+  lane.seenItems.clear();
+  while (lane.transcriptEl.firstChild) lane.transcriptEl.removeChild(lane.transcriptEl.firstChild);
+  const p = document.createElement("p");
+  p.className = "empty-hint";
+  p.textContent = "Click Start voice call to talk to this agent over LiveKit.";
+  lane.transcriptEl.appendChild(p);
+  updateMetrics(laneId, {});
+  renderBook(laneId, null);
+}
+
+async function disconnectActive() {
+  const prevLane = activeLaneId;
+  const room = activeRoom;
+  activeLaneId = null;
+  activeRoom = null;
+  muteBtn.disabled = true;
+  muteBtn.classList.remove("active-mute");
+  muteBtn.textContent = "Mute mic";
+  micMuted = false;
+
+  if (prevLane && LANES[prevLane]) {
+    const lane = LANES[prevLane];
+    lane.root.classList.remove("live-active");
+    lane.callBtn.className = "btn-primary call-btn";
+    lane.callLabelEl.textContent = "Start voice call";
+    lane.roomEl.textContent = "room: idle";
+    lane.roomEl.classList.remove("live");
+    while (lane.audioEl.firstChild) lane.audioEl.removeChild(lane.audioEl.firstChild);
+    if (lane.configured) setLaneState(prevLane, "Idle", "ready");
+  }
+  if (room) {
+    try { await room.disconnect(); } catch (_) {}
+  }
+}
+
+async function startVoiceCall(laneId) {
+  if (!window.LivekitClient || !window.LivekitClient.Room) {
+    showBanner("LiveKit browser SDK failed to load from CDN. Check internet access and reload.", true);
+    return;
+  }
+  const lane = LANES[laneId];
+  if (!lane || !lane.configured || !voiceReady) return;
+
+  if (activeLaneId === laneId) {
+    await disconnectActive();
+    return;
+  }
+  if (activeRoom) {
+    await disconnectActive();
+  }
+
+  hideBanner();
+  setLaneState(laneId, "Connecting", "connecting");
+  lane.callBtn.disabled = true;
+
+  try {
+    const res = await fetch("/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lane: laneId }),
+    });
+    const session = await res.json();
+    if (!res.ok) throw new Error(session.error || `HTTP ${res.status}`);
+
+    const { Room, RoomEvent, Track } = window.LivekitClient;
+    const room = new Room({ adaptiveStream: true, dynacast: true });
+    const decoder = new TextDecoder();
+
+    room.on(RoomEvent.TrackSubscribed, (track) => {
+      if (track.kind === Track.Kind.Audio) {
+        const el = track.attach();
+        el.autoplay = true;
+        lane.audioEl.appendChild(el);
+      }
+    });
+    room.on(RoomEvent.TrackUnsubscribed, (track) => {
+      if (track.kind === Track.Kind.Audio) {
+        for (const el of track.detach()) el.remove();
+      }
+    });
+    room.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
+      if (topic && topic !== "voice_ui") return;
+      let msg;
+      try { msg = JSON.parse(decoder.decode(payload)); } catch (_) { return; }
+      if (msg.type === "meta") {
+        if (msg.model) lane.modelEl.textContent = msg.model;
+        if (msg.book) renderBook(laneId, msg.book);
+      } else if (msg.type === "state") {
+        if (msg.user_state === "speaking") {
+          lane.lastAssistantMetaEl = null;
+          lane.lastAssistantTurnWrap = null;
+          lane.turnMetrics = null;
+        } else if (msg.agent_state === "thinking") {
+          lane.lastAssistantMetaEl = null;
+          lane.lastAssistantTurnWrap = null;
+        }
+        const st = msg.agent_state || "";
+        if (st === "speaking") setLaneState(laneId, "Speaking", "speaking");
+        else if (st === "thinking") setLaneState(laneId, "Thinking", "thinking");
+        else if (st === "listening") setLaneState(laneId, "Listening", "listening");
+      } else if (msg.type === "transcript") {
+        appendTranscript(laneId, msg);
+      } else if (msg.type === "llm_call") {
+        appendLlmCall(laneId, msg);
+      } else if (msg.type === "tool") {
+        appendTools(laneId, msg.calls);
+        if (msg.book) renderBook(laneId, msg.book);
+      } else if (msg.type === "metrics") {
+        updateMetrics(laneId, msg);
+      }
+    });
+    room.on(RoomEvent.Disconnected, () => {
+      if (activeRoom === room) disconnectActive();
+    });
+
+    await room.connect(session.url, session.token);
+    await room.startAudio();
+    await room.localParticipant.setMicrophoneEnabled(true);
+
+    activeLaneId = laneId;
+    activeRoom = room;
+    lane.root.classList.add("live-active");
+    lane.callBtn.className = "btn-danger call-btn";
+    lane.callLabelEl.textContent = "End call";
+    lane.roomEl.textContent = `room: ${session.room}`;
+    lane.roomEl.classList.add("live");
+    setLaneState(laneId, "Listening", "listening");
+    muteBtn.disabled = false;
+  } catch (err) {
+    setLaneState(laneId, "Error", "error");
+    showBanner(`Could not start voice session for ${lane.label}: ${err.message}`, true);
+    if (activeLaneId === laneId) await disconnectActive();
+  } finally {
+    lane.callBtn.disabled = !lane.configured || !voiceReady;
+  }
+}
+
+muteBtn.addEventListener("click", async () => {
+  if (!activeRoom || !activeRoom.localParticipant) return;
+  micMuted = !micMuted;
+  await activeRoom.localParticipant.setMicrophoneEnabled(!micMuted);
+  muteBtn.classList.toggle("active-mute", micMuted);
+  muteBtn.textContent = micMuted ? "Unmute mic" : "Mute mic";
+});
+
+clearAllBtn.addEventListener("click", () => {
+  for (const laneId of Object.keys(LANES)) clearLane(laneId);
+});
+
+for (const card of document.querySelectorAll(".lane[data-lane]")) {
+  const laneId = card.dataset.lane;
+  const transcriptEl = card.querySelector("[data-transcript]");
+  const toggleLlm = card.querySelector("[data-toggle-llm]");
+  const toggleTools = card.querySelector("[data-toggle-tools]");
+  toggleLlm.addEventListener("change", () => {
+    transcriptEl.classList.toggle("hide-llm", !toggleLlm.checked);
+  });
+  toggleTools.addEventListener("change", () => {
+    transcriptEl.classList.toggle("hide-tools", !toggleTools.checked);
+  });
+  LANES[laneId] = {
+    root: card,
+    label: card.querySelector("[data-label]").textContent,
+    labelEl: card.querySelector("[data-label]"),
+    stateEl: card.querySelector("[data-state]"),
+    modelEl: card.querySelector("[data-model]"),
+    roomEl: card.querySelector("[data-room]"),
+    callBtn: card.querySelector("[data-call]"),
+    callLabelEl: card.querySelector("[data-call-label]"),
+    clearBtn: card.querySelector("[data-clear]"),
+    e2eEl: card.querySelector("[data-e2e]"),
+    e2eAvgEl: card.querySelector("[data-e2e-avg]"),
+    e2eSparkEl: card.querySelector("[data-e2e-spark]"),
+    turnsEl: card.querySelector("[data-turns]"),
+    stackSttEl: card.querySelector("[data-stack-stt]"),
+    stackLlmEl: card.querySelector("[data-stack-llm]"),
+    stackTtsEl: card.querySelector("[data-stack-tts]"),
+    stackLegendEl: card.querySelector("[data-stack-legend]"),
+    sttP95El: card.querySelector("[data-stt-p95]"),
+    sttSubEl: card.querySelector("[data-stt-sub]"),
+    sttSparkEl: card.querySelector("[data-stt-spark]"),
+    ttftEl: card.querySelector("[data-ttft]"),
+    ttftAvgEl: card.querySelector("[data-ttft-avg]"),
+    ttftSparkEl: card.querySelector("[data-ttft-spark]"),
+    ttfbEl: card.querySelector("[data-ttfb]"),
+    ttfbAvgEl: card.querySelector("[data-ttfb-avg]"),
+    ttfbSparkEl: card.querySelector("[data-ttfb-spark]"),
+    bookSummaryEl: card.querySelector("[data-book-summary]"),
+    bookListEl: card.querySelector("[data-book-list]"),
+    transcriptEl,
+    audioEl: card.querySelector("[data-audio]"),
+    seenItems: new Map(),
+    interimEl: null,
+    lastAssistantMetaEl: null,
+    lastAssistantTurnWrap: null,
+    lastFinalUserEl: null,
+    lastFinalUserMetaEl: null,
+    lastFinalUserText: null,
+    lastFinalUserHasId: false,
+    lastMetrics: null,
+    turnMetrics: null,
+    configured: false,
+  };
+  LANES[laneId].callBtn.addEventListener("click", () => startVoiceCall(laneId));
+  LANES[laneId].clearBtn.addEventListener("click", () => clearLane(laneId));
+  renderBook(laneId, null);
+}
+
+async function init() {
+  if (!window.LivekitClient || !window.LivekitClient.Room) {
+    showBanner("LiveKit browser SDK failed to load from CDN. Check internet access and reload.", true);
+  }
+  try {
+    const res = await fetch("/api/status");
+    const status = await res.json();
+    voiceReady = Boolean(status.voice_ready);
+    document.getElementById("pipe-stt").textContent = `STT: ${status.stt}`;
+    document.getElementById("pipe-tts").textContent = `TTS: ${status.tts}`;
+    document.getElementById("pipe-nc").textContent = `NC: ${status.noise_cancellation}`;
+    if (status.agent_name) {
+      document.getElementById("pipe-agent").textContent = `Agent: ${status.agent_name}`;
+    }
+
+    if (!voiceReady) {
+      showBanner(`Missing voice credentials: ${(status.missing_voice_env || []).join(", ")}. Source your voice env file and restart voice_ui.py.`, false);
+    } else if (!status.worker_running) {
+      showBanner("UI started with --no-worker; run python3 voice_ui.py (without --no-worker) or launch python3 voice_ui.py --worker in another terminal.", false);
+    }
+
+    for (const info of status.lanes || []) {
+      const lane = LANES[info.lane];
+      if (!lane) continue;
+      lane.label = info.label;
+      lane.labelEl.textContent = info.label;
+      lane.configured = Boolean(info.configured);
+      lane.modelEl.textContent = info.model || "not configured";
+      lane.callBtn.disabled = !(lane.configured && voiceReady);
+      setLaneState(info.lane, lane.configured ? "Idle" : "Unconfigured", lane.configured ? "ready" : "");
+    }
+  } catch (err) {
+    showBanner(`Could not load /api/status: ${err.message}`, true);
+  }
+}
+init();
+</script>
+</body>
+</html>

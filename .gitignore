@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+.env
+.demo.env
+*.key
+tmp/
+work/
+
+.demo-secrets/
+
+.prep-check.*/

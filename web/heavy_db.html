@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bistro Verbena — Production Luna &amp; SQLite WAL</title>
+<style>
+  :root {
+    --ground: #f2f0e8;
+    --surface: #ffffff;
+    --surface-band: #f8f7f2;
+    --ink: #111111;
+    --ink-2: #3d3a35;
+    --ink-3: #5c5850;
+    --rule: #e4e0d5;
+    --frame: #d5d0c3;
+    --wire: #1d4e78;
+    --wire-bg: #f3f7fb;
+    --wire-border: #c5d7e8;
+    --side: #a61c1c;
+    --side-bg: #fdf4f4;
+    --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 18px 24px 28px;
+  }
+
+  /* Editorial Header */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    border-bottom: 1.5px solid var(--ink);
+  }
+
+  .kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 3px;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 28px;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+  }
+
+  .subtitle {
+    margin: 4px 0 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    color: var(--ink-2);
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+
+  .action-link, button.ctrl {
+    appearance: none;
+    background: var(--surface);
+    border: 1px solid var(--frame);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .action-link:hover, button.ctrl:hover { border-color: var(--ink); }
+  button.ctrl.danger { color: var(--side); border-color: #e4b8b8; background: var(--side-bg); }
+  button.ctrl.danger:hover { border-color: var(--side); }
+  button.ctrl.wire { color: var(--wire); border-color: var(--wire-border); background: var(--wire-bg); }
+  button.ctrl:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Framed Causal Chain + Sparkline Strip */
+  .telemetry-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: var(--surface);
+    border: 1px solid var(--frame);
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(20, 24, 31, 0.04);
+    padding: 10px 14px;
+    margin: 12px 0 14px;
+    font-size: 13px;
+  }
+
+  .causal-flow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .node-label { font-weight: 650; color: var(--ink); }
+  .node-sub { color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
+  .wire-node { color: var(--wire); font-weight: 650; }
+  .wire-node.down { color: var(--side); text-decoration: line-through; }
+  .sep { color: var(--ink-3); }
+
+  .spark-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .spark-val { font-family: var(--mono); font-weight: 650; color: var(--wire); }
+  .spark-val.empty { color: var(--ink-3); font-weight: 400; }
+
+  /* Error banner (only when backend down) */
+  .err-banner {
+    display: none;
+    background: var(--side-bg);
+    border: 1px solid #e4b8b8;
+    border-left: 3.5px solid var(--side);
+    border-radius: 8px;
+    padding: 9px 14px;
+    margin-bottom: 14px;
+    color: var(--side);
+    font-size: 13px;
+  }
+  .err-banner.visible { display: block; }
+  .err-banner code { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+
+  /* Two Framed Main Columns */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 1020px) {
+    .grid { grid-template-columns: 1fr; gap: 18px; }
+  }
+
+  .grid > section {
+    background: var(--surface);
+    border: 1px solid var(--frame);
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(20, 24, 31, 0.04);
+    padding: 14px 16px;
+  }
+
+  .col-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    background: var(--surface-band);
+    margin: -14px -16px 14px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--frame);
+    border-radius: 8px 8px 0 0;
+  }
+
+  .col-head h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 19px;
+  }
+
+  .col-meta {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Left: Framed Chat Turns & HTTP Wire Calls */
+  .chat-scroll {
+    max-height: 55vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding-right: 4px;
+  }
+
+  .turn {
+    padding: 10px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 7px;
+    background: #f9f8f4;
+  }
+
+  .turn.luna {
+    background: var(--surface);
+    border-color: var(--wire-border);
+    border-left: 3.5px solid var(--wire);
+  }
+
+  .turn-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .turn-role {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .turn.luna .turn-role { color: var(--wire); }
+
+  .turn-time {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .turn-body {
+    font-size: 15px;
+    line-height: 1.52;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+  }
+
+  /* Framed HTTP Wire Row with Proportional Bar */
+  .wire-call {
+    padding: 8px 11px;
+    background: var(--wire-bg);
+    border: 1px solid var(--wire-border);
+    border-left: 3.5px solid var(--wire);
+    border-radius: 6px;
+    font-size: 12.5px;
+  }
+  .wire-call.err {
+    background: var(--side-bg);
+    border-color: #e4b8b8;
+    border-left-color: var(--side);
+  }
+
+  .wire-row {
+    display: grid;
+    grid-template-columns: 1fr auto 74px auto;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .wire-route {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--wire);
+    overflow-wrap: anywhere;
+  }
+  .wire-call.err .wire-route { color: var(--side); }
+
+  .wire-status {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+  .wire-call.err .wire-status { color: var(--side); font-weight: 700; }
+
+  .wire-bar-track {
+    width: 74px;
+    height: 5px;
+    background: #dce6f0;
+    border-radius: 2px;
+    position: relative;
+  }
+  .wire-bar-fill {
+    height: 100%;
+    background: var(--wire);
+    border-radius: 2px;
+  }
+  .wire-call.err .wire-bar-fill { background: var(--side); }
+
+  .wire-ms {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+    text-align: right;
+    min-width: 62px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  details.payload { margin-top: 4px; }
+  details.payload summary {
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--wire);
+    list-style: none;
+  }
+  details.payload summary::-webkit-details-marker { display: none; }
+  details.payload pre {
+    margin: 5px 0 2px;
+    padding: 7px 9px;
+    background: var(--surface);
+    border: 1px solid var(--wire-border);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-2);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Framed Prompt Chips & Composer */
+  .prompts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 0 8px;
+    border-top: 1px solid var(--rule);
+    margin-top: 10px;
+  }
+
+  .prompt-chip {
+    appearance: none;
+    background: var(--surface-band);
+    border: 1px solid var(--frame);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font: inherit;
+    font-size: 12.2px;
+    font-weight: 550;
+    color: var(--wire);
+    cursor: pointer;
+  }
+  .prompt-chip:hover { border-color: var(--wire); background: var(--wire-bg); }
+  .prompt-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .composer {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    padding-top: 4px;
+  }
+  .composer textarea {
+    flex: 1;
+    min-height: 50px;
+    max-height: 120px;
+    resize: vertical;
+    font: inherit;
+    font-size: 14.5px;
+    color: var(--ink);
+    background: #fcfbf8;
+    border: 1px solid var(--frame);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .composer textarea:focus { outline: none; border-color: var(--wire); background: #fff; }
+  .composer button.send-btn {
+    appearance: none;
+    background: var(--wire);
+    color: #fff;
+    border: 1px solid var(--wire);
+    border-radius: 6px;
+    padding: 9px 18px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .composer button.send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .foot-hint {
+    margin-top: 6px;
+    font-size: 11.8px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Right: Framed Table Cards for Simultaneous SQLite Stack */
+  .db-section {
+    border: 1px solid var(--frame);
+    border-radius: 7px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    background: var(--surface);
+  }
+
+  .db-subhead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--surface-band);
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--frame);
+  }
+  .db-subhead h3 {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 12.2px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .db-subhead .count-note {
+    font-size: 11.8px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .db-subhead .count-note.active-se { color: var(--side); font-weight: 700; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th {
+    text-align: left;
+    font-size: 10.8px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding: 6px 8px;
+    background: #fcfbf8;
+    border-bottom: 1px solid var(--frame);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+    color: var(--ink);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+
+  tr.is-new td {
+    background: var(--side-bg);
+  }
+  tr.is-new td:first-child {
+    border-left: 3.5px solid var(--side);
+    padding-left: 7px;
+  }
+  .new-tag {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--side);
+    margin-left: 5px;
+  }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .nowrap { white-space: nowrap; }
+  .muted { color: var(--ink-3); font-size: 12px; }
+  .notes-col { max-width: 240px; font-size: 12px; color: var(--ink-2); }
+  .status-cancelled { color: var(--side); font-weight: 600; }
+
+  details.schema-more {
+    margin-top: 4px;
+    border: 1px solid var(--frame);
+    border-radius: 7px;
+    padding: 8px 10px;
+    background: var(--surface-band);
+    font-size: 12.5px;
+  }
+  details.schema-more summary {
+    cursor: pointer;
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  details.schema-more .inner {
+    margin-top: 8px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    padding: 6px;
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 14px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div>
+      <div class="kicker">Bistro Verbena · Live Production Architecture</div>
+      <h1>GPT-6 Luna &amp; Stateful SQLite Backend</h1>
+      <p class="subtitle">Every reservation turn crosses Bearer HTTP REST and commits across five relational tables.</p>
+    </div>
+    <div class="controls">
+      <button type="button" id="toggleBackendBtn" class="ctrl danger">Stop HTTP server</button>
+      <button type="button" id="resetBtn" class="ctrl">Reset chat &amp; DB</button>
+      <a class="action-link" href="http://127.0.0.1:8766/compare" target="_blank">3-way compare &nearr;</a>
+    </div>
+  </header>
+
+  <div class="telemetry-strip">
+    <div class="causal-flow">
+      <span class="node-label">Guest</span>
+      <span class="sep">&rarr;</span>
+      <span class="node-label" style="color:var(--wire);">GPT-6 Luna</span>
+      <span class="sep">&rarr;</span>
+      <span id="wireNode" class="wire-node">Bearer HTTP REST</span>
+      <span id="wireUrl" class="node-sub"></span>
+      <span class="sep">&rarr;</span>
+      <span class="node-label">SQLite WAL</span>
+      <span id="dbStats" class="node-sub">5 tables · 48 KB</span>
+    </div>
+
+    <div class="spark-group" title="HTTP tool round-trip latencies (ms) observed this session">
+      <span>HTTP tool latency</span>
+      <svg id="sparkSvg" width="84" height="18" viewBox="0 0 84 18" aria-label="HTTP latency sparkline">
+        <polyline id="sparkLine" fill="none" stroke="#1d4e78" stroke-width="1.4" points=""></polyline>
+        <circle id="sparkDot" cx="-10" cy="-10" r="2.3" fill="#a61c1c"></circle>
+      </svg>
+      <span id="sparkVal" class="spark-val empty">—</span>
+    </div>
+  </div>
+
+  <div class="err-banner" id="errBanner">
+    <strong>Backend transport severed:</strong> <code id="errText"></code>
+  </div>
+
+  <div class="grid">
+
+    <!-- LEFT: CONVERSATION + HTTP WIRE TRACE -->
+    <section>
+      <div class="col-head">
+        <h2>Conversation &amp; HTTP Wire Trace</h2>
+        <span class="col-meta" id="chatMeta">4 tools · live REST calls</span>
+      </div>
+
+      <div class="chat-scroll" id="chat">
+        <div class="turn luna">
+          <div class="turn-meta">
+            <span class="turn-role">Ready · SQLite WAL Seeded</span>
+            <span class="turn-time">VB-1042, VB-1088</span>
+          </div>
+          <div class="turn-body">Send a booking request, look up a guest, or click <em>Stop HTTP server</em> above to watch the production client fail with <code>BackendAPIError</code>.</div>
+        </div>
+      </div>
+
+      <div class="prompts">
+        <button type="button" class="prompt-chip" data-q="Hi! I'd like a table for 4 on Wednesday, May 20, 2026 at 19:00. My name is Sam Lee, phone 415-555-0199, and please note a peanut allergy.">Book 4 + peanut allergy</button>
+        <button type="button" class="prompt-chip" data-q="Yes, please go ahead and confirm that reservation.">Confirm reservation</button>
+        <button type="button" class="prompt-chip" data-q="Can you look up Alex Rivera's reservation?">Lookup Alex Rivera</button>
+        <button type="button" class="prompt-chip" data-q="Do you have anything for 2 on Monday 2026-05-18 at 19:00?">Monday (closed)</button>
+        <button type="button" class="prompt-chip" data-q="I need a table for me, my partner, 4 coworkers, and 3 kids on May 20 at 19:00.">9 guests (no split)</button>
+      </div>
+
+      <form class="composer" id="chatForm">
+        <textarea id="question" placeholder="Message GPT-6 Luna…"></textarea>
+        <button type="submit" id="sendBtn" class="send-btn">Send</button>
+      </form>
+      <div class="foot-hint" id="timing">Enter to send · Shift+Enter for new line</div>
+    </section>
+
+    <!-- RIGHT: SIMULTANEOUS MULTIVARIATE DATABASE VIEW -->
+    <section>
+      <div class="col-head">
+        <h2>Persisted SQLite State &amp; Side Effects</h2>
+        <span class="col-meta" id="dbMeta">journal_mode=wal</span>
+      </div>
+
+      <div class="db-section">
+        <div class="db-subhead">
+          <h3>reservations</h3>
+          <span class="count-note" id="resCount">2 rows</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Conf. ID</th>
+              <th>Guest &amp; Phone</th>
+              <th>Slot</th>
+              <th>Notes</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="resBody"></tbody>
+        </table>
+      </div>
+
+      <div class="db-section">
+        <div class="db-subhead">
+          <h3>audit_log</h3>
+          <span class="count-note" id="auditCount">1 row</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>X-Request-ID</th>
+              <th>Action</th>
+              <th>Conf.</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+
+      <div class="db-section">
+        <div class="db-subhead">
+          <h3>notification_outbox</h3>
+          <span class="count-note" id="outboxCount">0 SMS queued</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Channel</th>
+              <th>Recipient</th>
+              <th>Template</th>
+              <th>Conf.</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="outboxBody"></tbody>
+        </table>
+      </div>
+
+      <details class="schema-more">
+        <summary id="moreSummary">Normalized schema tables: guests (2) · settings (2)</summary>
+        <div class="inner">
+          <table>
+            <thead><tr><th>ID</th><th>Guest Name</th><th>Phone</th></tr></thead>
+            <tbody id="guestsBody"></tbody>
+          </table>
+          <table>
+            <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+            <tbody id="settingsBody"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+  </div>
+
+</div>
+
+<script>
+  const chatEl = document.getElementById('chat');
+  const formEl = document.getElementById('chatForm');
+  const inputEl = document.getElementById('question');
+  const sendBtn = document.getElementById('sendBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const toggleBtn = document.getElementById('toggleBackendBtn');
+  const timingEl = document.getElementById('timing');
+  const errBanner = document.getElementById('errBanner');
+  const errText = document.getElementById('errText');
+
+  let history = [];
+  let busy = false;
+  let maxToolMs = 20;
+  const toolLatencies = [];
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function renderSparkline() {
+    const line = document.getElementById('sparkLine');
+    const dot = document.getElementById('sparkDot');
+    const val = document.getElementById('sparkVal');
+    if (!toolLatencies.length) {
+      line.setAttribute('points', '');
+      dot.setAttribute('cx', '-10');
+      dot.setAttribute('cy', '-10');
+      val.textContent = '—';
+      val.className = 'spark-val empty';
+      return;
+    }
+    const w = 80, h = 14, pad = 2;
+    const min = Math.min(...toolLatencies);
+    const max = Math.max(...toolLatencies);
+    const span = (max - min) || 1;
+    const pts = toolLatencies.map((v, i) => {
+      const x = toolLatencies.length === 1 ? w / 2 : pad + (i / (toolLatencies.length - 1)) * (w - 2 * pad);
+      const y = (h - pad) - ((v - min) / span) * (h - 2 * pad);
+      return [x.toFixed(1), y.toFixed(1)];
+    });
+    line.setAttribute('points', pts.map((p) => p.join(',')).join(' '));
+    const last = pts[pts.length - 1];
+    dot.setAttribute('cx', last[0]);
+    dot.setAttribute('cy', last[1]);
+    val.textContent = `${toolLatencies[toolLatencies.length - 1].toFixed(1)} ms`;
+    val.className = 'spark-val';
+  }
+
+  function renderDB(st) {
+    const running = Boolean(st.backend_running);
+    const rc = st.row_counts || {};
+    const kb = Math.round((st.db_bytes || 0) / 1024);
+    document.getElementById('dbStats').textContent = `5 tables · ${kb} KB (${st.journal_mode})`;
+    document.getElementById('dbMeta').textContent = `${rc.reservations || 0} res · ${rc.audit_log || 0} audit · ${rc.notification_outbox || 0} sms`;
+
+    const wireNode = document.getElementById('wireNode');
+    const wireUrl = document.getElementById('wireUrl');
+    if (running) {
+      wireNode.className = 'wire-node';
+      wireNode.textContent = 'Bearer HTTP REST';
+      wireUrl.textContent = st.backend_url.replace('http://', '');
+      toggleBtn.textContent = 'Stop HTTP server';
+      toggleBtn.className = 'ctrl danger';
+    } else {
+      wireNode.className = 'wire-node down';
+      wireNode.textContent = 'HTTP REST stopped';
+      wireUrl.textContent = 'connection refused';
+      toggleBtn.textContent = 'Start HTTP server';
+      toggleBtn.className = 'ctrl wire';
+    }
+
+    if (st.last_backend_error) {
+      errText.textContent = st.last_backend_error;
+      errBanner.classList.add('visible');
+    } else if (!running) {
+      errText.textContent = 'HTTP server stopped — next tool call raises BackendAPIError.';
+      errBanner.classList.add('visible');
+    } else {
+      errBanner.classList.remove('visible');
+    }
+
+    const tables = st.tables || {};
+    const res = tables.reservations || [];
+    document.getElementById('resCount').textContent = `${res.length} row${res.length === 1 ? '' : 's'}`;
+    document.getElementById('resBody').innerHTML = res.map((r) => {
+      const isSeed = r.confirmation_id === 'VB-1042' || r.confirmation_id === 'VB-1088';
+      const rowCls = isSeed ? '' : ' class="is-new"';
+      const newNote = isSeed ? '' : '<span class="new-tag">new</span>';
+      const statusCls = r.status === 'cancelled' ? 'status-cancelled' : '';
+      return `<tr${rowCls}><td class="mono nowrap">${esc(r.confirmation_id)}${newNote}</td><td><strong>${esc(r.guest_name)}</strong> <span class="muted">${esc(r.phone_masked)}</span></td><td class="mono nowrap">${esc(r.date)} ${esc(r.time)} · ${esc(r.party_size)}p</td><td class="notes-col">${r.notes ? esc(r.notes) : '<span class="muted">—</span>'}</td><td class="${statusCls}">${esc(r.status)}</td></tr>`;
+    }).join('');
+
+    const audits = tables.audit_log || [];
+    document.getElementById('auditCount').textContent = `${audits.length} row${audits.length === 1 ? '' : 's'}`;
+    document.getElementById('auditCount').className = 'count-note' + (audits.length > 1 ? ' active-se' : '');
+    document.getElementById('auditBody').innerHTML = audits.map((a) => {
+      const isNew = a.id > 1;
+      return `<tr${isNew ? ' class="is-new"' : ''}><td class="mono nowrap">${esc(a.id)}</td><td class="mono nowrap">${esc(a.request_id || '—')}</td><td class="nowrap">${esc(a.action)}</td><td class="mono nowrap">${esc(a.confirmation_id || '—')}</td><td class="mono muted">${esc(JSON.stringify(a.details))}</td></tr>`;
+    }).join('');
+
+    const outbox = tables.notification_outbox || [];
+    document.getElementById('outboxCount').textContent = `${outbox.length} SMS queued`;
+    document.getElementById('outboxCount').className = 'count-note' + (outbox.length > 0 ? ' active-se' : '');
+    document.getElementById('outboxBody').innerHTML = outbox.length ? outbox.map((o) =>
+      `<tr class="is-new"><td class="mono nowrap">${esc(o.id)}</td><td>${esc(o.channel.toUpperCase())}</td><td class="mono nowrap">${esc(o.recipient_phone_masked)}</td><td class="mono nowrap">${esc(o.template)}</td><td class="mono nowrap">${esc(o.confirmation_id)}</td><td style="color:var(--side);font-weight:600;">${esc(o.status)}</td></tr>`
+    ).join('') : '<tr><td colspan="6" class="muted">None queued yet — create, reschedule, or cancel a booking to trigger an SMS write.</td></tr>';
+
+    document.getElementById('moreSummary').textContent = `Normalized schema tables: guests (${rc.guests || 0}) · settings (${rc.settings || 0})`;
+    document.getElementById('guestsBody').innerHTML = (tables.guests || []).map((g) =>
+      `<tr><td class="mono">${esc(g.id)}</td><td>${esc(g.guest_name)}</td><td class="mono muted">${esc(g.phone_masked)}</td></tr>`
+    ).join('');
+    document.getElementById('settingsBody').innerHTML = (tables.settings || []).map((s) =>
+      `<tr><td class="mono">${esc(s.key)}</td><td class="mono">${esc(s.value)}</td></tr>`
+    ).join('');
+  }
+
+  async function refreshState() {
+    const res = await fetch('/api/state');
+    if (res.ok) renderDB(await res.json());
+  }
+
+  function addTurn(kind, who, rightNote, initialText) {
+    const el = document.createElement('div');
+    el.className = `turn ${kind}`;
+    const meta = document.createElement('div');
+    meta.className = 'turn-meta';
+    const role = document.createElement('span');
+    role.className = 'turn-role';
+    role.textContent = who;
+    const rt = document.createElement('span');
+    rt.className = 'turn-time';
+    rt.textContent = rightNote;
+    meta.append(role, rt);
+    const body = document.createElement('div');
+    body.className = 'turn-body';
+    body.textContent = initialText;
+    el.append(meta, body);
+    chatEl.append(el);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    return { el, rt, body };
+  }
+
+  function appendWireCall(ev) {
+    toolLatencies.push(Number(ev.tool_ms) || 0);
+    maxToolMs = Math.max(maxToolMs, ...toolLatencies);
+    renderSparkline();
+
+    const pct = Math.max(4, Math.min(100, Math.round(((Number(ev.tool_ms) || 0) / maxToolMs) * 100)));
+    const wrap = document.createElement('div');
+    wrap.className = 'wire-call' + (ev.ok ? '' : ' err');
+
+    const row = document.createElement('div');
+    row.className = 'wire-row';
+    const route = document.createElement('span');
+    route.className = 'wire-route';
+    route.textContent = ev.http;
+    const status = document.createElement('span');
+    status.className = 'wire-status';
+    status.textContent = String(ev.http_status);
+    const track = document.createElement('div');
+    track.className = 'wire-bar-track';
+    const fill = document.createElement('div');
+    fill.className = 'wire-bar-fill';
+    fill.style.width = `${pct}%`;
+    track.append(fill);
+    const ms = document.createElement('span');
+    ms.className = 'wire-ms';
+    ms.textContent = `${ev.tool_ms} ms`;
+    row.append(route, status, track, ms);
+
+    const det = document.createElement('details');
+    det.className = 'payload';
+    const sum = document.createElement('summary');
+    sum.textContent = `${ev.name} payload ▸`;
+    const pre = document.createElement('pre');
+    pre.textContent = `args: ${JSON.stringify(ev.arguments)}\nresp: ${JSON.stringify(ev.result)}`;
+    det.append(sum, pre);
+
+    wrap.append(row, det);
+    chatEl.append(wrap);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  async function sendMessage(text) {
+    if (!text || busy) return;
+    busy = true;
+    sendBtn.disabled = resetBtn.disabled = toggleBtn.disabled = true;
+    document.querySelectorAll('.prompt-chip').forEach((c) => { c.disabled = true; });
+    inputEl.value = '';
+    history.push({ role: 'user', content: text });
+    addTurn('user', 'Guest', '', text);
+    const lunaTurn = addTurn('luna', 'GPT-6 Luna', 'streaming…', '');
+    let reply = '';
+    timingEl.textContent = 'Running Luna + HTTP REST round-trip…';
+
+    try {
+      const resp = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history }),
+      });
+      if (!resp.ok) throw Error(`Server HTTP ${resp.status}`);
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        buf += decoder.decode(value || new Uint8Array(), { stream: !done });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl);
+          buf = buf.slice(nl + 1);
+          if (!line) continue;
+          const ev = JSON.parse(line);
+          if (ev.type === 'tool') {
+            appendWireCall(ev);
+            if (ev.db) renderDB(ev.db);
+            chatEl.append(lunaTurn.el);
+            chatEl.scrollTop = chatEl.scrollHeight;
+          } else if (ev.type === 'token') {
+            reply += ev.text;
+            lunaTurn.body.textContent = reply;
+            chatEl.scrollTop = chatEl.scrollHeight;
+          } else if (ev.type === 'error') {
+            throw Error(ev.message);
+          } else if (ev.type === 'done') {
+            if (ev.db) renderDB(ev.db);
+            lunaTurn.rt.textContent = `${ev.total_ms} ms`;
+            timingEl.textContent = `Last turn: ${ev.tool_count} HTTP call(s) · ${ev.total_ms} ms end-to-end`;
+          }
+        }
+        if (done) break;
+      }
+      history.push({ role: 'assistant', content: reply });
+    } catch (err) {
+      lunaTurn.body.textContent = reply + (reply ? '\n\n' : '') + 'Error: ' + err.message;
+      lunaTurn.rt.textContent = 'error';
+      history.pop();
+      timingEl.textContent = err.message;
+    } finally {
+      busy = false;
+      sendBtn.disabled = resetBtn.disabled = toggleBtn.disabled = false;
+      document.querySelectorAll('.prompt-chip').forEach((c) => { c.disabled = false; });
+      inputEl.focus();
+    }
+  }
+
+  formEl.addEventListener('submit', (e) => {
+    e.preventDefault();
+    sendMessage(inputEl.value.trim());
+  });
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(inputEl.value.trim());
+    }
+  });
+  document.querySelectorAll('.prompt-chip').forEach((c) => c.addEventListener('click', () => {
+    if (!busy) sendMessage(c.dataset.q);
+  }));
+  resetBtn.addEventListener('click', async () => {
+    if (busy) return;
+    const res = await fetch('/api/reset', { method: 'POST' });
+    if (res.ok) {
+      history = [];
+      toolLatencies.length = 0;
+      maxToolMs = 20;
+      renderSparkline();
+      chatEl.replaceChildren();
+      addTurn('luna', 'SQLite WAL Reseeded', '2 seed rows', 'Reset complete. Database restored to VB-1042 and VB-1088; audit_log reset to seed; outbox cleared.');
+      renderDB(await res.json());
+      timingEl.textContent = 'Enter to send · Shift+Enter for new line';
+    }
+  });
+  toggleBtn.addEventListener('click', async () => {
+    if (busy) return;
+    const res = await fetch('/api/backend/toggle', { method: 'POST' });
+    if (res.ok) renderDB(await res.json());
+  });
+
+  renderSparkline();
+  refreshState();
+</script>
+</body>
+</html>

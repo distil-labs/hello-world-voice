@@ -1,0 +1,26 @@
+# Explicit SFT training config.
+# Guards against `download-metadata` stripping default fields and omits
+# `rollouts.general_user_simulator_instructions` so held-out evals never override
+# text test specs.
+base:
+  task: chat-completion
+  student_model_name: Qwen3.5-4B
+  teacher_model_name: moonshotai.kimi-k3.1-pro-low-thinking
+  enable_thinking: false
+  variable_system_prompt: false
+  flexible_conversation_structure: false
+  should_expand_dataset: false
+  random_seed: 2027
+  llm_num_parallel_requests: 8
+tuning:
+  lora_r: 16
+  num_train_epochs: 3
+  use_qlora: false
+  rlvr_dataset_size: 0
+  max_completion_length: 4096
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+rollouts:
+  user_model_name: zai.glm-5.3-low-thinking
+  max_total_turns: 16
+  max_turn_retries: 2

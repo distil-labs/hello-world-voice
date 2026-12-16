@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bistro Verbena · Local receptionist chat</title>
+<style>
+:root{font:16px/1.5 system-ui;color:#172524;background:#f4f6f2}
+*{box-sizing:border-box}body{margin:0}main{max-width:1160px;margin:auto;padding:32px 24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+h1{font-size:25px;margin:0}small,.muted{color:#58716a}
+button{cursor:pointer;border:0;border-radius:8px;padding:11px 18px;font:inherit;background:#12694e;color:white}
+button:disabled{opacity:.5;cursor:wait}
+#reset,.nav-link{background:#e2e9e3;color:#23473b}
+.nav-link{text-decoration:none;border-radius:8px;padding:11px 16px;font:inherit;white-space:nowrap}
+.header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:1.5fr 1fr;gap:24px;margin-top:24px}
+section,aside{background:white;border:1px solid #dfe7df;border-radius:14px;padding:20px}
+#chat{height:50vh;overflow:auto;scroll-behavior:smooth}
+.message{margin:0 0 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.role{font-size:12px;font-weight:700;text-transform:uppercase;color:#58716a;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.chip{background:#edf3ee;color:#1d4236;font-size:13px;padding:6px 11px;border-radius:999px}
+.chip:hover{background:#dfebe2}
+form{display:flex;gap:10px;border-top:1px solid #e0e7e1;padding-top:16px;margin-top:12px}
+textarea{flex:1;resize:vertical;min-height:64px;font:inherit;border:1px solid #c7d4cb;border-radius:8px;padding:10px}
+aside h2{font-size:16px;margin:0 0 10px}
+aside h2+h2,.section-title{margin-top:18px;padding-top:14px;border-top:1px solid #e0e7e1}
+.res-card{border:1px solid #e0e7e1;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fafcfa;font-size:13px}
+.res-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
+.badge{font-size:11px;font-weight:700;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#dcf3ea;color:#12694e}
+.badge.cancelled{background:#f9e2e2;color:#992b2b}
+.res-meta{color:#40534a;margin-top:3px}
+.res-notes{color:#58716a;margin-top:3px;font-style:italic}
+details{border-top:1px solid #e0e7e1;padding:10px 0;font-size:13px}
+summary{cursor:pointer;font-weight:600;color:#1d4236}
+.inline-tools{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}
+.inline-tool{border:1px solid #dfe7df;border-radius:8px;padding:4px 8px;background:#f7faf8;font-size:12px}
+.inline-tool summary{font-weight:600;color:#1d4236}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#f4f6f2;padding:8px;border-radius:6px;margin:6px 0 0;color:#243832}
+#timing{font-size:13px;margin:10px 0 0}
+.notice{font-size:13px;background:#fff2d6;padding:10px 12px;border-radius:8px;margin-top:16px}
+@media(max-width:780px){.layout{grid-template-columns:1fr}#chat{height:44vh}main{padding:18px}}
+</style>
+<main>
+  <header>
+    <div>
+      <h1>Bistro Verbena · Receptionist</h1>
+      <small id="subtitle">Local stdlib tools · Loading runtime…</small>
+    </div>
+    <div class="header-actions">
+      <label id="preset-label" hidden>Model <select id="preset"><option value="baseline">GPT-6 Luna</option><option value="small">Qwen3.5-4B (Distil SFT)</option></select></label>
+      <a href="/compare" class="nav-link">3-way compare</a>
+      <button id="reset">New chat &amp; reset book</button>
+    </div>
+  </header>
+  <div class="notice">
+    Dinner service Tue–Sun 17:00–22:00 (last seating 21:00, closed Mondays, max 8 guests via tool).
+    Pre-seeded bookings: <strong>VB-1042</strong> (Alex Rivera) and <strong>VB-1088</strong> (Maya Chen).
+  </div>
+  <div class="layout">
+    <section>
+      <div id="chat">
+        <p class="muted">Chat with the Bistro Verbena receptionist. Try booking a table, rescheduling VB-1042, asking about a peanut allergy, or requesting Monday/9+ guests.</p>
+      </div>
+      <div class="chips" aria-label="Quick prompts">
+        <button type="button" class="chip" data-q="Hi, do you have a table for 4 this Saturday 2026-05-16 at 19:00?">Book 4 · Sat 19:00</button>
+        <button type="button" class="chip" data-q="Can I look up my reservation under Alex Rivera?">Lookup Alex Rivera</button>
+        <button type="button" class="chip" data-q="Do you have anything for 2 on Monday 2026-05-18 at 18:30?">Monday (closed)</button>
+        <button type="button" class="chip" data-q="I'd like to book a table for 10 people on 2026-05-16 at 19:30.">Party of 10</button>
+      </div>
+      <form>
+        <textarea id="question" aria-label="Your message" placeholder="Hi, I'd like to book a table for 4 on Saturday at 19:00…"></textarea>
+        <button id="send">Send</button>
+      </form>
+      <p id="timing" class="muted">Enter to send · Shift+Enter for a new line</p>
+    </section>
+    <aside>
+      <h2>Live reservation book</h2>
+      <p id="runtime" class="muted">Loading runtime…</p>
+      <div id="book"><p class="muted">Loading reservations…</p></div>
+      <h2 class="section-title">Tool calls</h2>
+      <div id="tools"><p class="muted">Tool calls and JSON results will appear here live.</p></div>
+    </aside>
+  </div>
+</main>
+<script>
+const chat = document.querySelector('#chat');
+const input = document.querySelector('#question');
+const send = document.querySelector('#send');
+const resetBtn = document.querySelector('#reset');
+const bookBox = document.querySelector('#book');
+const toolsBox = document.querySelector('#tools');
+const timing = document.querySelector('#timing');
+const preset = document.querySelector('#preset');
+let history = [];
+let busy = true;
+let generation = null;
+let needsReset = false;
+
+function setBusy(value) {
+  busy = value;
+  resetBtn.disabled = preset.disabled = value;
+  send.disabled = value || needsReset;
+}
+function clearConversation() {
+  history = [];
+  chat.replaceChildren();
+  toolsBox.innerHTML = '<p class="muted">Tool calls and JSON results will appear here live.</p>';
+}
+async function refreshStatus() {
+  const response = await fetch('/api/status');
+  if (!response.ok) throw Error('Cannot reach local app.');
+  const s = await response.json();
+  generation = s.generation;
+  if (s.presets) {
+    document.querySelector('#preset-label').hidden = false;
+    preset.value = preset.dataset.selected = s.selected;
+    for (const option of preset.options) {
+      option.textContent = (s.preset_labels || {})[option.value] || option.textContent;
+    }
+  } else {
+    document.querySelector('#preset-label').hidden = true;
+    delete preset.dataset.selected;
+  }
+  const slm = s.slm_id ? ` · SLM ${s.slm_id.slice(0, 8)}` : '';
+  const prefix = s.backend === 'livekit' ? 'LiveKit Agents' : 'Local stdlib tools';
+  document.querySelector('#subtitle').textContent = s.presets
+    ? `${prefix} · Model presets`
+    : (s.label ? `${prefix} · ${s.label}` : `${prefix} · ${s.model} (${s.role}${slm})`);
+  document.querySelector('#runtime').textContent = `Capacity ${s.state.capacity_per_slot} seats/slot · ${s.tools.length} tools`;
+  renderBook(s.state);
+  return s;
+}
+
+function addMessage(role, text) {
+  const box = document.createElement('div');
+  box.className = 'message';
+  const label = document.createElement('div');
+  label.className = 'role';
+  label.textContent = role;
+  const tools = document.createElement('div');
+  tools.className = 'inline-tools';
+  tools.hidden = true;
+  const body = document.createElement('div');
+  body.textContent = text;
+  box.append(label, tools, body);
+  chat.append(box);
+  chat.scrollTop = chat.scrollHeight;
+  return { body, tools };
+}
+
+function renderBook(state) {
+  bookBox.replaceChildren();
+  const entries = Object.values((state && state.reservations) || {});
+  if (!entries.length) {
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = 'No reservations yet.';
+    bookBox.append(p);
+    return;
+  }
+  entries.sort((a, b) => (a.date + a.time + a.confirmation_id).localeCompare(b.date + b.time + b.confirmation_id));
+  for (const r of entries) {
+    const card = document.createElement('div');
+    card.className = 'res-card';
+    const top = document.createElement('div');
+    top.className = 'res-top';
+    const idSpan = document.createElement('span');
+    idSpan.textContent = `${r.confirmation_id} · ${r.guest_name}`;
+    const badge = document.createElement('span');
+    badge.className = 'badge' + (r.status === 'cancelled' ? ' cancelled' : '');
+    badge.textContent = r.status;
+    top.append(idSpan, badge);
+    const meta = document.createElement('div');
+    meta.className = 'res-meta';
+    meta.textContent = `${r.date} at ${r.time} · Party of ${r.party_size} · ${r.phone}`;
+    card.append(top, meta);
+    if (r.notes) {
+      const notes = document.createElement('div');
+      notes.className = 'res-notes';
+      notes.textContent = `Notes: ${r.notes}`;
+      card.append(notes);
+    }
+    bookBox.append(card);
+  }
+}
+
+function makeToolDetails(ev, cls) {
+  const d = document.createElement('details');
+  if (cls) d.className = cls;
+  const s = document.createElement('summary');
+  s.textContent = `${ev.name} · ${ev.tool_ms} ms`;
+  const pre = document.createElement('pre');
+  pre.textContent = `args: ${JSON.stringify(ev.arguments)}\nresult: ${JSON.stringify(ev.result, null, 2)}`;
+  d.append(s, pre);
+  return d;
+}
+
+function appendTool(ev, inlineTools) {
+  if (toolsBox.querySelector('.muted')) toolsBox.replaceChildren();
+  const d = makeToolDetails(ev, '');
+  d.open = true;
+  toolsBox.prepend(d);
+  if (inlineTools) {
+    inlineTools.hidden = false;
+    inlineTools.append(makeToolDetails(ev, 'inline-tool'));
+  }
+}
+
+async function submit(e) {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text || busy || needsReset) return;
+  setBusy(true);
+  input.value = '';
+  if (chat.querySelector('.muted')) chat.replaceChildren();
+  history.push({ role: 'user', content: text });
+  addMessage('Guest', text);
+  const { body: answer, tools: inlineTools } = addMessage('Bistro Verbena', '');
+  let reply = '';
+  let completed = false;
+  let toolCount = 0;
+  let needSep = false;
+  timing.textContent = 'Waiting for receptionist…';
+
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history, generation, preset: preset.dataset.selected || null }),
+    });
+    if (response.status === 409) {
+      const conflict = await response.json();
+      if (conflict.error === 'busy') throw Error('Another operation is in progress. Please retry.');
+      needsReset = true;
+      await refreshStatus();
+      throw Error('Conversation changed in another tab. Reset before continuing.');
+    }
+    if (!response.ok) throw Error('Local server rejected the request.');
+    needsReset = true;
+    generation = response.headers.get('X-Conversation-Generation');
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      pending += decoder.decode(value || new Uint8Array(), { stream: !done });
+      let end;
+      while ((end = pending.indexOf('\n')) >= 0) {
+        const line = pending.slice(0, end);
+        pending = pending.slice(end + 1);
+        if (!line) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === 'tool') {
+          toolCount += 1;
+          if (reply) needSep = true;
+          appendTool(ev, inlineTools);
+          if (ev.state) renderBook(ev.state);
+          timing.textContent = `Ran ${ev.name} (${ev.tool_ms} ms) · Waiting for reply…`;
+        } else if (ev.type === 'token') {
+          if (needSep && reply && !/\s$/.test(reply) && !/^\s/.test(ev.text)) {
+            reply += ' ';
+          }
+          needSep = false;
+          reply += ev.text;
+          answer.textContent = reply;
+          chat.scrollTop = chat.scrollHeight;
+        } else if (ev.type === 'error') {
+          needsReset = ev.reset_required !== false;
+          throw Error(ev.message + (needsReset ? ' Reset is required before continuing; it clears the reservation book.' : ' You can retry.'));
+        } else if (ev.type === 'done') {
+          completed = ev.finish_reason === 'stop';
+          if (ev.state) renderBook(ev.state);
+          const toolsLabel = toolCount ? `${toolCount} tool call${toolCount > 1 ? 's' : ''} · ` : '';
+          timing.textContent = `${toolsLabel}First text ${ev.first_token_ms ?? '—'} ms · Total ${ev.total_ms} ms`;
+          if (!completed) throw Error('Model response ended early: ' + ev.finish_reason);
+        }
+      }
+      if (done) break;
+    }
+    if (!completed) throw Error('Response stream ended without completion.');
+    history.push({ role: 'assistant', content: reply });
+    needsReset = false;
+  } catch (error) {
+    answer.textContent = reply + (reply ? '\n\n' : '') + 'Error: ' + error.message;
+    if (history.length) history.pop();
+    timing.textContent = error.message + (needsReset && !error.message.includes('Reset') ? ' Reset is required before continuing; it clears the reservation book.' : '');
+  } finally {
+    setBusy(false);
+    input.focus();
+  }
+}
+
+document.querySelector('form').addEventListener('submit', submit);
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!busy) document.querySelector('form').requestSubmit();
+  }
+});
+for (const chip of document.querySelectorAll('.chip')) {
+  chip.addEventListener('click', () => {
+    if (busy) return;
+    input.value = chip.dataset.q;
+    document.querySelector('form').requestSubmit();
+  });
+}
+resetBtn.addEventListener('click', async () => {
+  if (busy) return;
+  setBusy(true);
+  try {
+    const res = await fetch('/api/reset', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({generation, preset: preset.dataset.selected || null}) });
+    if (res.status === 409) {
+      const conflict = await res.json();
+      if (conflict.error === 'stale') { needsReset = true; await refreshStatus(); throw Error('Conversation changed in another tab. Reset again to continue.'); }
+      throw Error('Another operation is in progress. Please retry.');
+    }
+    if (!res.ok) throw Error('Could not reset conversation.');
+    const result = await res.json();
+    generation = result.generation;
+    needsReset = false;
+    clearConversation();
+    renderBook(result.state);
+    timing.textContent = 'Conversation and reservation book reset.';
+  } catch (error) {
+    timing.textContent = error.message;
+  } finally {
+    setBusy(false);
+    input.focus();
+  }
+});
+
+preset.addEventListener('change', async () => {
+  if (busy) return;
+  const previous = preset.dataset.selected;
+  setBusy(true);
+  try {
+    const response = await fetch('/api/preset', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({preset: preset.value, expected_preset: previous, generation})});
+    if (response.status === 409) {
+      const conflict = await response.json();
+      if (conflict.error === 'stale') { needsReset = true; await refreshStatus(); throw Error('Conversation changed in another tab. Reset before continuing.'); }
+      throw Error('Another operation is in progress. Please retry.');
+    }
+    if (!response.ok) throw Error('Could not switch models.');
+    const result = await response.json();
+    preset.dataset.selected = result.selected;
+    generation = result.generation;
+    needsReset = false;
+    clearConversation();
+    renderBook(result.state);
+    timing.textContent = 'Model changed. Conversation and reservation book reset.';
+  } catch (error) {
+    preset.value = preset.dataset.selected || previous;
+    timing.textContent = error.message;
+  } finally {
+    setBusy(false);
+  }
+});
+
+refreshStatus()
+  .then((s) => {
+    if (s.conversation_active) {
+      needsReset = true;
+      timing.textContent = 'An existing conversation is active. Reset before continuing.';
+    }
+  })
+  .catch(() => {
+    document.querySelector('#runtime').textContent = 'Cannot reach local app.';
+  })
+  .finally(() => setBusy(false));
+</script>
+</html>

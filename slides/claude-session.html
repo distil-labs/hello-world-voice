@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recorded Claude Code Session · Bistro Verbena SFT</title>
+<style>
+  :root {
+    --ground: #f5f3ec;
+    --surface: #ffffff;
+    --band: #faf8f3;
+    --bubble: #ebe7dc;
+    --ink: #161614;
+    --ink-2: #3d3a34;
+    --ink-3: #6b665d;
+    --frame: #d8d3c6;
+    --rule: #e8e4d9;
+    --wire: #1d4e78;
+    --accent: #b85c38;
+    --small: #1f5f46;
+    --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--frame);
+    padding: 10px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-family: var(--serif);
+    font-size: 18px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .pill-nav {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    text-decoration: none;
+    color: var(--ink-2);
+    background: var(--band);
+    border: 1px solid var(--frame);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+  .pill:hover { border-color: var(--wire); color: var(--wire); }
+  .back-btn {
+    text-decoration: none;
+    color: #fff;
+    background: var(--wire);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .wrap {
+    max-width: 920px;
+    margin: 24px auto 48px;
+    padding: 0 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .intro {
+    background: var(--surface);
+    border: 1px solid var(--frame);
+    border-radius: 10px;
+    padding: 18px 22px;
+  }
+  .intro h1 {
+    margin: 0 0 6px;
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 26px;
+    letter-spacing: -0.015em;
+  }
+  .intro p { margin: 0; color: var(--ink-2); font-size: 14px; }
+  .turn-card {
+    background: var(--surface);
+    border: 1px solid var(--frame);
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(17, 24, 39, 0.05);
+    overflow: hidden;
+  }
+  .turn-head {
+    background: var(--band);
+    border-bottom: 1px solid var(--frame);
+    padding: 10px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .turn-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .turn-meta {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .turn-body {
+    padding: 16px 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .user-bubble {
+    max-width: 82%;
+    background: var(--bubble);
+    color: var(--ink);
+    border-radius: 14px;
+    padding: 10px 15px;
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .steps-box {
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--band);
+    padding: 7px 12px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .steps-box summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ink-2);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .steps-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .steps-list {
+    margin: 8px 0 2px;
+    padding-left: 18px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .steps-list li { margin: 2px 0; }
+  .assistant-msg { font-size: 13.8px; color: var(--ink); }
+  .assistant-msg h2, .assistant-msg h3, .assistant-msg h4 {
+    margin: 14px 0 6px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .assistant-msg h2:first-child, .assistant-msg h3:first-child, .assistant-msg p:first-child {
+    margin-top: 0;
+  }
+  .assistant-msg p { margin: 8px 0; }
+  .assistant-msg ul, .assistant-msg ol { margin: 6px 0 8px; padding-left: 20px; }
+  .assistant-msg li { margin: 3px 0; }
+  .assistant-msg code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: #f1efe8;
+    border: 1px solid #e4e0d4;
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+  .assistant-msg pre {
+    background: #f6f4ee;
+    border: 1px solid var(--frame);
+    border-radius: 6px;
+    padding: 9px 12px;
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+  .assistant-msg pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 12px;
+  }
+  .assistant-msg table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 13px;
+  }
+  .assistant-msg th, .assistant-msg td {
+    text-align: left;
+    vertical-align: top;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .assistant-msg th {
+    background: var(--band);
+    font-weight: 700;
+    color: var(--ink-2);
+    border-bottom: 1.5px solid var(--frame);
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html">Bistro Verbena · Claude Code Replay</a>
+      <nav class="pill-nav"><a class="pill" href="#turn-1">1. Port Plan &amp; Test Design</a><a class="pill" href="#turn-2">2. Write tools.py &amp; Parity Check</a><a class="pill" href="#turn-3">3. Validate &amp; Upload 20 Eval Scenarios</a><a class="pill" href="#turn-4">4. Configure 12 Rollouts + SFT &amp; Dry-Run Quotes</a></nav>
+    </div>
+    <a class="back-btn" href="index.html">&larr; Back to Slides</a>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <h1>Recorded 4-Turn Claude Code Session (<code>distil-cli</code>)</h1>
+      <p>Full sanitized build log starting from <code>starter/backend/</code>, <code>starter/agent_spec.json</code>, and <code>evals/test_rollout_specs.jsonl</code>: port plan approval, 53-call SQLite parity verification, free 20-scenario Dataset upload (<code>$0</code>), and <code>--dry-run</code> price quotes before submitting any paid job.</p>
+    </section>
+    
+    <section class="turn-card" id="turn-1">
+      <div class="turn-head">
+        <h2>1. Port Plan &amp; Test Design</h2>
+        <span class="turn-meta">Slide 2 · Ask before writing tools.py · 14 tool steps · 147s</span>
+      </div>
+      <div class="turn-body">
+        <div class="user-row"><div class="user-bubble">Look at backend/ and agent_spec.json. Use the distil-cli skill to port my reservation tools into a standalone offline tools.py for the Distil platform. Stop at the port plan and test calls approval before writing code.</div></div>
+        <details class="steps-box">
+          <summary><span class="steps-dot"></span> Claude Code ran 14 tool calls (expand)</summary>
+          <ul class="steps-list"><li><strong>Skill</strong>: distil-cli</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/playbooks/port-tools-py.md</li><li><strong>Bash</strong>: List project files</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/tools-py-contract.md</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/tools-py-porting.md</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/tools-py-example.md</li><li><strong>Read</strong>: ~/bistro-verbena/</li><li><strong>Read</strong>: ~/bistro-verbena/</li><li><strong>Read</strong>: ~/bistro-verbena/</li><li><strong>Read</strong>: ~/bistro-verbena/</li><li><strong>Read</strong>: ~/bistro-verbena/</li><li><strong>Bash</strong>: Inspect test spec initial_state shapes and other files</li><li><strong>Bash</strong>: Inspect environment_spec initial_state across specs</li><li><strong>Bash</strong>: List seeded reservations in test specs</li></ul>
+        </details>
+        <div class="assistant-msg"><p>I&#x27;ve read <code>backend/</code>, <code>agent_spec.json</code> and the 20 scenarios in <code>evals/test_rollout_specs.jsonl</code>. I haven&#x27;t written any code or files yet. Below are the port plan and the test calls; I need your approval on both before I write <code>tools.py</code>.</p>
+<h3>Approval 1: the port plan</h3>
+<p><strong>Tools and where they come from.</strong> The four tools in <code>agent_spec.json</code> are <code>check_availability</code>, <code>create_reservation</code>, <code>lookup_reservation</code> and <code>modify_reservation</code>. Their entry points are the wrappers in <code>backend/client_tools.py</code>, which call <code>api_server.py</code> over HTTP, which in turn calls <code>ReservationDatabase</code> in <code>db.py</code> (SQLite). All the business rules live in <code>db.py</code>.</p>
+<p><strong>What replaces each dependency:</strong></p>
+<table><thead><tr><th>Original</th><th>In <code>tools.py</code></th></tr></thead><tbody><tr><td><code>ReservationAPIClient</code> (HTTP)</td><td>A shim with the same name and methods. It calls the ported handler in-process instead of opening a socket.</td></tr><tr><td><code>api_server.py</code> handler</td><td>A small dispatcher that copies what HTTP does to the arguments. Query parameters for availability and lookup become strings, and request bodies go through a JSON round trip (including the check that rejects invalid text with <code>invalid_json</code>). That way inputs like <code>party_size: 2.0</code> or <code>&quot;4&quot;</code> behave exactly as in production.</td></tr><tr><td><code>ReservationDatabase</code> (SQLite)</td><td>The same methods over <code>_state</code>. SQL queries become dict lookups and the database lock goes.</td></tr><tr><td>Clock, <code>uuid4</code></td><td>Confirmation ids still come from <code>uuid4().hex[:8]</code>, which the worker seeds, so a run is repeatable.</td></tr></tbody></table>
+<p><strong>Renames:</strong> none needed. No two top-level names collide across the three files. The tool names also exist as methods on the client and database classes, but methods are allowed to share a tool&#x27;s name.</p>
+<p><strong>Framework built-in tools:</strong> none. There&#x27;s no agent framework involved, just plain functions.</p>
+<p><strong>State shape:</strong></p>
+<pre><code>{&quot;capacity_per_slot&quot;: 16, &quot;current_date&quot;: &quot;2026-05-12&quot;,
+ &quot;reservations&quot;: {&quot;VB-1042&quot;: {&quot;confirmation_id&quot;, &quot;guest_name&quot;, &quot;phone_raw&quot;, &quot;date&quot;, &quot;time&quot;,
+                              &quot;party_size&quot;, &quot;notes&quot;, &quot;status&quot;}}}</code></pre>
+<ul>
+<li>Your database creates one guest row per reservation, so I&#x27;d store the guest&#x27;s name and phone inside the reservation record.</li>
+<li><code>init_state</code> would repeat what <code>seed(..., reset=True)</code> does: the same input shape (reservations as a dict or a list) and the same normalisation. That means:<ul><li>ids are upper-cased, and records without an id get <code>VB-1000</code> and up</li><li>dates like <code>2026/05/20</code> and times like <code>7pm</code> are normalised</li><li>missing fields get the same defaults</li><li>bad input is rejected with the same <code>ValueError</code> messages</li></ul></li>
+<li>All 20 of your existing scenarios load unchanged.</li>
+<li>These stay as constants: <code>SLOTS</code>, <code>MAX_PARTY_SIZE</code>, <code>EVENTS_EMAIL</code> and the defaults.</li>
+<li><strong>Question:</strong> <code>current_date</code> can be set per scenario because <code>seed</code> accepts it, but your system prompt hardcodes &quot;today is 2026-05-12&quot;. I recommend leaving it at the default and not varying it across scenarios. OK?</li>
+</ul>
+<p><strong>Dropped on purpose (please confirm):</strong></p>
+<ul>
+<li><strong>Audit log, SMS queue and <code>created_at</code>/<code>updated_at</code> timestamps.</strong> No tool reads them back and none appears in a result. Keeping them would make the state bigger and make runs differ because of the clock. If you want to grade the final state (for example, &quot;an SMS was queued&quot;), I can keep compact <code>audit_log</code> and <code>sms_outbox</code> lists instead.</li>
+<li><strong>Health and audit endpoints, auth token, HTTP framing errors and the <code>BISTRO_API_URL</code> env variable.</strong> None of these is part of a tool.</li>
+<li><strong>One shared database.</strong> In production every caller shares one SQLite database. In the port each conversation starts from its own copy.</li>
+</ul>
+<p><strong>How errors behave:</strong></p>
+<ul>
+<li><strong>Returned as values:</strong> every domain error (status 400, 403, 404, 409 or 422). The client returns these bodies as they are, and the HTTP status is lost in production too, so the model gets exactly the same dicts:<ul><li><code>not_found</code>, <code>ambiguous_lookup</code>, <code>duplicate_reservation</code>, <code>slot_full</code></li><li><code>phone_required</code>, <code>phone_mismatch</code>, <code>phone_unverifiable</code></li><li><code>reservation_already_cancelled</code>, <code>no_changes_requested</code></li><li>the validation messages: past date, Monday, outside hours, 9 or more guests, bad phone</li></ul></li>
+<li><strong>Raised:</strong> <code>BackendAPIError(&quot;Backend HTTP 503: …&quot;)</code>, only when generating a unique confirmation id fails 128 times in a row (practically unreachable), as in the original. The model would see <code>Error: BackendAPIError: …</code>.</li>
+<li><strong>Not simulated:</strong> server down, timeouts and auth failures. Offline they can&#x27;t happen, so I propose leaving them out.</li>
+</ul>
+<p><strong>Cases the code doesn&#x27;t already define:</strong> none. Your whole backend is in the repo, so it is the reference.</p>
+<p><strong>How I&#x27;d compare the port with the original (needs your OK).</strong> The skill says never to run original code that reaches a database or network service. Here the only &quot;service&quot; is your own local stack, so I&#x27;d like to run the original end to end:</p>
+<ul>
+<li>a fresh throwaway SQLite file in a temp directory</li>
+<li><code>create_server</code> bound to <code>127.0.0.1</code> on a random free port</li>
+<li><code>ReservationAPIClient</code> pointed at that server</li>
+</ul>
+<p>It would never touch <code>.demo-secrets/bistro_verbena.sqlite</code> or any URL from your environment. The alternative is to run only <code>ReservationDatabase</code> on the temp file, without the HTTP layer.</p>
+<h3>Approval 2: the test calls</h3>
+<p>All calls run in order on one state, through both the original and the port. That state is built from your scenarios&#x27; reservations:</p>
+<table><thead><tr><th>Reservation</th><th>Guest</th><th>Phone</th><th>Date and time</th><th>Party</th><th>Notes / status</th></tr></thead><tbody><tr><td>VB-1001</td><td>Elena Rostova</td><td>555-0101</td><td>05-16 19:00</td><td>8</td><td></td></tr><tr><td>VB-1002</td><td>Marcus Vance</td><td>555-0102</td><td>05-16 19:00</td><td>8</td><td>(slot now full)</td></tr><tr><td>VB-3101</td><td>Alex Rivera</td><td>555-0142</td><td>05-16 18:00</td><td>2</td><td></td></tr><tr><td>VB-3102</td><td>Alex Rivera</td><td>555-0199</td><td>05-17 20:00</td><td>4</td><td>&quot;Anniversary&quot;</td></tr><tr><td>VB-2041</td><td>Maya Chen</td><td>555-0133</td><td>05-15 19:00</td><td>2</td><td>&quot;Window table&quot;</td></tr><tr><td>VB-1060</td><td>Samira Patel</td><td>555-0160</td><td>05-14 18:30</td><td>3</td><td>cancelled</td></tr><tr><td>VB-4088</td><td>Priya Nair</td><td>555-0177</td><td>05-15 18:30</td><td>2</td><td></td></tr><tr><td>no id (gets VB-1000)</td><td>Jordan Lee</td><td>(555) 012-3456</td><td><code>2026/05/20</code> <code>7pm</code></td><td></td><td></td></tr><tr><td>VB-5150</td><td>Robin Hale</td><td>blank</td><td></td><td></td><td></td></tr></tbody></table>
+<p>Capacity is 16 per slot.</p>
+<p><strong><code>init_state</code>:</strong></p>
+<ul>
+<li><strong>0a.</strong> The state above: normalisation and automatic ids.</li>
+<li><strong>0b.</strong> All 20 of your scenarios.</li>
+<li><strong>0c.</strong> Must be rejected: a duplicate id, <code>status: &quot;pending&quot;</code>, and <code>party_size: 0</code>.</li>
+</ul>
+<p><strong>check_availability</strong></p>
+<table><thead><tr><th>#</th><th>Arguments</th><th>What it tests</th></tr></thead><tbody><tr><td>1</td><td>2026-05-16, 19:00, 2</td><td>full slot: <code>seats_left 0</code> and nearby times</td></tr><tr><td>2</td><td>2026-05-16, <code>&quot;7pm&quot;</code>, <code>&quot;2&quot;</code></td><td>time and party-size normalisation</td></tr><tr><td>3</td><td>2026-05-15, 19:00, 4</td><td>available (14 seats left)</td></tr><tr><td>4</td><td>2026-05-16, 19:00, <code>2.0</code></td><td>a float party size sent through the query string</td></tr><tr><td>5</td><td>2026-05-11, 19:00, 2</td><td>past date</td></tr><tr><td>6</td><td>2026-05-18, 19:00, 2</td><td>closed Monday</td></tr><tr><td>7</td><td>2026-05-15, 21:30, 2</td><td>outside seating hours</td></tr><tr><td>8</td><td>2026-05-15, 19:00, 9</td><td>9 or more guests: refer to events</td></tr><tr><td>9</td><td>2026-05-15, 19:00, 0</td><td>invalid party size</td></tr><tr><td>10</td><td><code>&quot;May 15&quot;</code>, 19:00, 2</td><td>bad date format</td></tr><tr><td>11</td><td>2026-05-16, 18:00, 4, exclude <code>&quot;vb-3101&quot;</code></td><td>excluded booking, lower-case id</td></tr></tbody></table>
+<p><strong>create_reservation</strong></p>
+<table><thead><tr><th>#</th><th>Arguments</th><th>What it tests</th></tr></thead><tbody><tr><td>12</td><td>Sam Taylor, 555-0123, 05-15 19:00, 4, &quot;Peanut allergy&quot;</td><td>success: new <code>VB-XXXXXXXX</code>, masked phone, weekday</td></tr><tr><td>13</td><td>same phone, same slot</td><td><code>duplicate_reservation</code></td></tr><tr><td>14</td><td>phone <code>***-0142</code></td><td>masked phone rejected</td></tr><tr><td>15</td><td>phone <code>555-01</code></td><td>fewer than 7 digits</td></tr><tr><td>16</td><td>guest_name <code>&quot;  &quot;</code></td><td>name required</td></tr><tr><td>17</td><td>05-16 19:00, 2</td><td><code>slot_full</code> with nearby times</td></tr><tr><td>18</td><td>party of 9</td><td>events message</td></tr><tr><td>19</td><td>phone <code>+1 (555) 012-3123 ext 4</code></td><td>extension and country code accepted</td></tr><tr><td>20</td><td>Sam Taylor, 555-0123, 05-15 20:00, 2</td><td>second booking, used in call 40</td></tr></tbody></table>
+<p><strong>lookup_reservation</strong></p>
+<table><thead><tr><th>#</th><th>Arguments</th><th>What it tests</th></tr></thead><tbody><tr><td>21</td><td>id <code>vb-2041</code></td><td>case-insensitive id</td></tr><tr><td>22</td><td>id <code>VB-9999</code></td><td><code>not_found</code></td></tr><tr><td>23</td><td>name &quot;Alex Rivera&quot;</td><td><code>ambiguous_lookup</code>, no details disclosed</td></tr><tr><td>24</td><td>&quot;Alex Rivera&quot; + 555-0199</td><td>narrowed by phone to VB-3102</td></tr><tr><td>25</td><td>&quot;rivera al&quot;</td><td>prefix matching, any word order</td></tr><tr><td>26</td><td>&quot;Samira&quot;</td><td>a cancelled record is returned with its status</td></tr><tr><td>27</td><td>&quot;Sam Taylor&quot;</td><td>Sam&#x27;s two bookings, sorted</td></tr><tr><td>28</td><td>&quot;M&quot;</td><td>name shorter than 2 characters</td></tr><tr><td>29</td><td>no arguments</td><td>confirmation_id or name required</td></tr><tr><td>30</td><td>&quot;Alex&quot; + <code>***-0142</code></td><td>masked phone gives <code>phone_required</code></td></tr></tbody></table>
+<p><strong>modify_reservation</strong></p>
+<table><thead><tr><th>#</th><th>Arguments</th><th>What it tests</th></tr></thead><tbody><tr><td>31</td><td>VB-2041, phone <code>&quot;&quot;</code>, update_notes</td><td><code>phone_required</code></td></tr><tr><td>32</td><td>VB-2041, <code>***-0133</code></td><td>masked phone gives <code>phone_required</code></td></tr><tr><td>33</td><td>VB-2041, 555-0000</td><td><code>phone_mismatch</code></td></tr><tr><td>34</td><td>VB-2041, update_notes &quot;Window table&quot;</td><td>notes unchanged: <code>no_changes_requested</code></td></tr><tr><td>35</td><td>VB-2041, update_notes &quot;Window table; vegan&quot;</td><td><code>notes_updated</code></td></tr><tr><td>36</td><td>VB-2041, update_notes + new_time 20:00</td><td>must use reschedule</td></tr><tr><td>37</td><td>VB-4088, reschedule to 19:00</td><td><code>rescheduled</code></td></tr><tr><td>38</td><td>VB-4088, reschedule to 05-16 19:00</td><td><code>slot_full</code>, nearby times exclude its own seats</td></tr><tr><td>39</td><td>VB-4088, reschedule with the same values</td><td><code>no_changes_requested</code></td></tr><tr><td>40</td><td>Sam&#x27;s 20:00 booking, reschedule to 19:00</td><td><code>duplicate_reservation</code> on reschedule</td></tr><tr><td>41</td><td>VB-4088, new_date 2026-05-18</td><td>Monday</td></tr><tr><td>42</td><td>VB-4088, new_party_size 9</td><td>events message</td></tr><tr><td>43</td><td>VB-4088, new_party_size <code>true</code></td><td>rejected as a boolean</td></tr><tr><td>44</td><td>VB-3102, action &quot;refund&quot;</td><td>invalid action</td></tr><tr><td>45</td><td>VB-1060, cancel</td><td><code>reservation_already_cancelled</code></td></tr><tr><td>46</td><td><code>&quot; vb-3101 &quot;</code>, cancel</td><td>id stripped and upper-cased, <code>cancelled</code></td></tr><tr><td>47</td><td>VB-3101, reschedule</td><td>already cancelled</td></tr><tr><td>48</td><td>check_availability 05-16 18:00, 16</td><td>the cancelled booking&#x27;s seats are free again</td></tr><tr><td>49</td><td>VB-1000, phone 5550123456</td><td>10-digit phone on file matches</td></tr><tr><td>50</td><td>VB-1000, phone 012-3456</td><td>7 digits against 10 on file: <code>phone_mismatch</code></td></tr><tr><td>51</td><td>VB-5150</td><td><code>phone_unverifiable</code></td></tr><tr><td>52</td><td>VB-9999</td><td><code>not_found</code></td></tr></tbody></table>
+<p>After every call I check that the state is plain JSON, that results stay under 20,000 characters, that no module-level variables changed, and the time limits. Expected differences: the new <code>VB-…</code> ids, because the seeded <code>uuid4</code> won&#x27;t match the original&#x27;s random ones.</p>
+<h3>Please reply with</h3>
+<ol>
+<li>Approve the plan, or correct it. In particular:</li>
+</ol>
+<ul>
+<ul><li>dropping the audit log, SMS queue and timestamps</li><li>leaving <code>current_date</code> fixed</li><li>running your backend locally on a throwaway database for the comparison</li></ul>
+</ul>
+<ol>
+<li>Approve the test calls, and add any edge cases you know from production. Do you have production traces with tool calls? I found none here.</li>
+<li>A project or model name for the directory where I&#x27;ll keep the port, tests and run log (default <code>bistro-verbena/</code>).</li>
+</ol>
+<p>There&#x27;s no <code>job_description.json</code> or <code>config.yaml</code> yet, and uploading <code>tools.py</code> needs both. Once the port is done, I can draft them from <code>agent_spec.json</code>.</p></div>
+      </div>
+    </section>
+
+    <section class="turn-card" id="turn-2">
+      <div class="turn-head">
+        <h2>2. Write tools.py &amp; Parity Check</h2>
+        <span class="turn-meta">Slide 2 · 53/53 calls matched under python3 -S · 16 tool steps · 344s</span>
+      </div>
+      <div class="turn-body">
+        <div class="user-row"><div class="user-bubble">Approve both.</div></div>
+        <details class="steps-box">
+          <summary><span class="steps-dot"></span> Claude Code ran 16 tool calls (expand)</summary>
+          <ul class="steps-list"><li><strong>Read</strong>: ~/.claude/skills/distil-cli/playbooks/run-log.md</li><li><strong>Bash</strong>: Create project directory and copy raw inputs read-only</li><li><strong>Write</strong>: ~/bistro-verbena/</li><li><strong>Edit</strong>: ~/bistro-verbena/</li><li><strong>Write</strong>: ~/bistro-verbena/</li><li><strong>Write</strong>: ~/bistro-verbena/</li><li><strong>Bash</strong>: Run the port under python3 -S with contract checks</li><li><strong>Write</strong>: ~/bistro-verbena/</li><li><strong>Bash</strong>: Run the original backend locally on a temp database</li><li><strong>Write</strong>: ~/bistro-verbena/</li><li><strong>Bash</strong>: Compare port and original results call by call</li><li><strong>Bash</strong>: Print each original call result summary</li><li><strong>Edit</strong>: ~/bistro-verbena/</li><li><strong>Bash</strong>: Rerun port, original and comparison with call 53</li><li><strong>Bash</strong>: Static contract checks on tools.py against the tool schemas</li><li><strong>Write</strong>: ~/bistro-verbena/</li></ul>
+        </details>
+        <div class="assistant-msg"><p>I&#x27;ve written <code>tools.py</code> and tested it. On all 53 test calls it gives the same results and leaves the same data as your real backend. The only differences are the three new confirmation ids, which are random in both. Your third approval (the differences) is needed before anything goes to distil labs.</p>
+<p><strong>What I ran:</strong></p>
+<ul>
+<li><strong>The port:</strong> the 53 calls ran under <code>python3 -S</code>, as the distil labs sandbox would. Every call passed the <code>tools.py</code> rules: plain data only, results under 20,000 characters, no changes to module-level variables, and no time-limit problems. Each tool&#x27;s parameters also match its schema in <code>agent_spec.json</code>.</li>
+<li><strong>Loading starting data:</strong> the port loads the test data and all 20 of your scenarios exactly as <code>seed()</code> does. The three bad inputs are rejected with your backend&#x27;s own error messages.</li>
+<li><strong>The original:</strong> your backend ran unchanged on a throwaway SQLite file in a temp directory, behind a server on 127.0.0.1 at a random port. Your <code>.demo-secrets</code> database and the <code>BISTRO_*</code> environment variables were never used.</li>
+</ul>
+<p><strong>One fix to my own test.</strong> Call 48 asked for 16 guests, so it hit the 9-or-more rule and never checked that a cancellation frees seats. I kept it and added <strong>call 53</strong>: <code>check_availability(2026-05-16, 18:00, 2)</code> after the cancellation returns <code>seats_left: 16</code> in both. Please confirm that addition too.</p>
+<h3>Approval 3: the differences</h3>
+<p><strong>Differences in results and data:</strong></p>
+<table><thead><tr><th>Calls</th><th>Original</th><th>Port</th><th>My suggestion</th></tr></thead><tbody><tr><td>12, 19, 20 <code>create_reservation</code></td><td><code>VB-1FDFA4E1</code>, <code>VB-07EF098F</code>, <code>VB-1B420DA3</code></td><td><code>VB-A4D84F6D</code>, <code>VB-3FE82456</code>, <code>VB-9EED1735</code></td><td>Acceptable: the ids are random in both. The port&#x27;s come from the seeded <code>uuid4</code>, so each conversation replays the same way.</td></tr></tbody></table>
+<p>Nothing else differs.</p>
+<p><strong>Changes to the tool functions:</strong> each takes the conversation&#x27;s data as <code>_state</code> first and passes it to <code>_env_client(_state)</code>, and the <code>Any</code> type hints are gone. These changes are needed for the format.</p>
+<p><strong>Changes inside the stand-ins for your backend:</strong></p>
+<ul>
+<li><strong>Dropped as agreed:</strong><ul><li>the audit log, SMS queue and timestamps</li><li><code>/health</code>, <code>/v1/audit</code>, the auth token and the HTTP framing checks</li><li>the base URL from the environment</li><li>the shared database: each conversation now gets its own copy of the data</li></ul></li>
+<li><strong>Database:</strong> SQL queries are now dict lookups. The SQL <code>LIKE</code> filter in the name lookup is gone, because it only ever narrowed the rows before Python&#x27;s own matching. Calls 23 to 27 confirm the lookups match.</li>
+<li><strong>Request ids:</strong> the client no longer generates an <code>X-Request-ID</code>; it was only used for the audit log.</li>
+<li><strong>Three error paths no test reaches, all ending in <code>BackendAPIError</code> as before:</strong><ul><li>running out of unique ids (HTTP 503)</li><li>a request body over 64 KB (HTTP 413)</li><li>a crash inside the server: the port raises the same &quot;Remote end closed connection&quot; error your client would get. I wrote this one from reading the code and it isn&#x27;t tested.</li></ul></li>
+</ul>
+<p>If any of these ever fires, the student sees <code>Error: BackendAPIError: …</code>. I don&#x27;t know how your production agent formats such exceptions.</p>
+<p><strong>Please mark each item acceptable or a bug, and confirm call 53.</strong></p>
+<p><strong>Files:</strong></p>
+<ul>
+<li>the port: <code>bistro-verbena/tools-py/tools.py</code></li>
+<li>the tests: <code>cases.py</code>, <code>run_port.py</code>, <code>run_original.py</code>, <code>compare.py</code>, all in the same folder</li>
+<li>the full list of differences: <code>differences.txt</code>, same folder</li>
+<li>the run log with all three approvals: <code>bistro-verbena/log.md</code></li>
+</ul>
+<p><strong>After your approval:</strong> uploading <code>tools.py</code> needs a <code>job_description.json</code> and a <code>config.yaml</code>, and neither exists yet. I can draft both from <code>agent_spec.json</code> (its <code>instructions</code>, <code>tool_definitions</code> and <code>quality_rules</code>). Choosing the teacher, student and budget comes before that, and needs your input.</p></div>
+      </div>
+    </section>
+
+    <section class="turn-card" id="turn-3">
+      <div class="turn-head">
+        <h2>3. Validate &amp; Upload 20 Eval Scenarios</h2>
+        <span class="turn-meta">Slide 3 · Free Distil Dataset ($0) · 26 tool steps · 134s</span>
+      </div>
+      <div class="turn-body">
+        <div class="user-row"><div class="user-bubble">Accept all differences and confirm call 53. Now draft job_description.json from agent_spec.json, validate every scenario in evals/test_rollout_specs.jsonl against tools.py, and upload agent_spec.json, tools.py, and the 20 evaluation scenarios into a free Dataset on the Distil platform. Do not run any paid job and do not print my account balance or email.</div></div>
+        <details class="steps-box">
+          <summary><span class="steps-dot"></span> Claude Code ran 26 tool calls (expand)</summary>
+          <ul class="steps-list"><li><strong>Read</strong>: ~/.claude/skills/distil-cli/jobs/create-dataset.md</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/data-preparation/overview.md</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/job-description.md</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/execution/README.md</li><li><strong>Grep</strong>: ^#+ </li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/rollout-specs.md</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/execution/cli.md</li><li><strong>Grep</strong>: (?i)default</li><li><strong>Grep</strong>: ^#+ |rollouts\.|max_total_turns|user_simulator</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/data-preparation/chat-completion.md</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/configuration.md</li><li><strong>Bash</strong>: Check CLI install and scenario structure</li><li><strong>Bash</strong>: Diff scenario system prompts against agent_spec instructions</li><li><strong>Write</strong>: ~/bistro-verbena/</li><li><strong>Bash</strong>: Write job description, aligned scenarios, config; validate scenarios</li><li><strong>Bash</strong>: Show case_08 scenario details</li><li><strong>Bash</strong>: Update CLI and skill, check sign-in silently</li><li><strong>Bash</strong>: Show dataset create options</li><li><strong>Bash</strong>: Upload the Dataset and print only its id and status</li><li><strong>Bash</strong>: Download the Dataset and compare with the uploaded files</li><li><strong>Write</strong>: ~/bistro-verbena/</li><li><strong>Edit</strong>: ~/bistro-verbena/</li><li><strong>Edit</strong>: ~/bistro-verbena/</li><li><strong>Bash</strong>: Send product feedback to distil labs</li><li><strong>Bash</strong>: Check the feedback command&#x27;s response format</li><li><strong>Edit</strong>: ~/bistro-verbena/</li></ul>
+        </details>
+        <div class="assistant-msg"><p>The Dataset is on the platform: <strong><code>45d2d1e0-5fbc-4440-b874-34ba90b110fd</code></strong> (https://app.distillabs.ai/datasets/45d2d1e0-5fbc-4440-b874-34ba90b110fd). Uploads are free, and no paid job, price estimate or balance check ran. I downloaded it again afterwards: <code>tools.py</code>, <code>job_description.json</code> and the 20 scenarios came back identical to what I sent.</p>
+<p><strong><code>job_description.json</code></strong> copies <code>agent_spec.json</code> field for field:</p>
+<ul>
+<li><code>instructions</code> became <code>task_description</code></li>
+<li><code>tool_definitions</code> became <code>tools</code></li>
+<li><code>quality_rules</code> became <code>llm_as_a_judge_instructions</code>; its <code>&lt;score&gt;1&lt;/score&gt;</code> / <code>&lt;score&gt;0&lt;/score&gt;</code> format works with the platform&#x27;s judge.</li>
+</ul>
+<p><strong><code>agent_spec.json</code> itself isn&#x27;t in the Dataset.</strong> A Dataset only takes a fixed set of file names, so its content went in as <code>job_description.json</code> instead. Your copy stays in <code>bistro-verbena/raw-inputs/</code>.</p>
+<p><strong>Scenario check: all 20 pass.</strong> For each scenario I checked:</p>
+<ul>
+<li>its fields are ones the platform accepts</li>
+<li>it has the <code>###STOP###</code> sentence that ends a conversation</li>
+<li><code>init_state</code> loads its starting data and passes the same rules as the port tests</li>
+<li>every confirmation id it mentions can be looked up through <code>tools.py</code></li>
+</ul>
+<p>In case_08, <code>VB-9999</code> doesn&#x27;t exist, which is what the scenario expects.</p>
+<p><strong>One change to your scenarios.</strong> Their system prompt was an older copy of your instructions, missing one word: &quot;a valid <strong>unmasked</strong> contact phone number&quot;. The platform expects each scenario&#x27;s system prompt to equal <code>task_description</code>, so I updated those two fields in all 20 and left everything else alone. Your original file is unchanged in <code>raw-inputs/</code>. If the older wording is the one you run in production, tell me and I&#x27;ll switch <code>task_description</code> instead.</p>
+<p><strong><code>config.yaml</code> is a draft.</strong> It uses the platform&#x27;s default models, which we haven&#x27;t agreed yet:</p>
+<ul>
+<li>teacher, judge and simulated user: <code>zai.glm-5.3-low-thinking</code></li>
+<li>student: <code>Qwen3.5-4B</code></li>
+</ul>
+<p>It also keeps the default cap of 16 messages per conversation, counting tool results. Your flows (check availability, read back, confirm, then book or change) will probably go over that. We should settle these before any evaluation, because later scores depend on them.</p>
+<p>I sent distil labs one feedback report about how the port went (no data or account details). By mistake I also sent a second one-line test report while checking that the first had gone through.</p>
+<p>Everything is recorded in <code>bistro-verbena/log.md</code>. The upload folder is <code>dataset-uploads/user-scenarios-v1/</code>, and the scenario check is <code>tools-py/validate_scenarios.py</code>.</p></div>
+      </div>
+    </section>
+
+    <section class="turn-card" id="turn-4">
+      <div class="turn-head">
+        <h2>4. Configure 12 Rollouts + SFT &amp; Dry-Run Quotes</h2>
+        <span class="turn-meta">Slide 4 · Zero blind spend via --dry-run · 13 tool steps · 98s</span>
+      </div>
+      <div class="turn-body">
+        <div class="user-row"><div class="user-bubble">Keep the prompt change. Configure 12 synthetic training rollouts and SFT fine-tuning on Qwen3.5-4B (with validation_max_total_length: 30000 so pricing stays tight), and show me the --dry-run prices for rollout generation, SFT training, and baseline evaluation. Stop before submitting anything and do not print my account balance or email.</div></div>
+        <details class="steps-box">
+          <summary><span class="steps-dot"></span> Claude Code ran 13 tool calls (expand)</summary>
+          <ul class="steps-list"><li><strong>Read</strong>: ~/.claude/skills/distil-cli/jobs/rollout-simulation.md</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/jobs/train-model.md</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/jobs/student-evaluation.md</li><li><strong>Grep</strong>: validation_max_total_length|train_generation_target|generation_per_batch|batch</li><li><strong>Grep</strong>: ^## Billing</li><li><strong>Read</strong>: ~/.claude/skills/distil-cli/references/configuration.md</li><li><strong>Bash</strong>: Download D0 metadata and show rollout command help</li><li><strong>Write</strong>: ~/bistro-verbena/</li><li><strong>Bash</strong>: Price the three jobs with dry runs, balance stripped</li><li><strong>Bash</strong>: Remove balance amounts from saved dry-run files</li><li><strong>Bash</strong>: Check whether validation_max_total_length affects the rollout price</li><li><strong>Write</strong>: ~/bistro-verbena/</li><li><strong>Edit</strong>: ~/bistro-verbena/</li></ul>
+        </details>
+        <div class="assistant-msg"><p>I&#x27;ve set up the config and priced all three jobs with dry runs. Nothing was submitted and nothing was charged.</p>
+<table><thead><tr><th>Job</th><th>Dry-run price</th><th>What&#x27;s charged</th></tr></thead><tbody><tr><td>12 synthetic training conversations</td><td><strong>$57.80</strong></td><td>2,889,978 tokens of <code>zai.glm-5.3</code></td></tr><tr><td>SFT fine-tuning on Qwen3.5-4B</td><td><strong>$0.00, not a real price</strong></td><td>nothing yet: the Dataset has no training rows</td></tr><tr><td>Baseline: untrained Qwen3.5-4B on your 20 scenarios</td><td><strong>$1.43</strong></td><td>192,140 judge tokens of <code>zai.glm-5.3</code></td></tr></tbody></table>
+<p><strong>Your balance and email.</strong> Neither appears here. The dry-run response has a second balance field, <code>balance_cents</code>, that my first filter missed. The amount showed up in my own command output and in the three saved price files. I&#x27;ve deleted it from those files and haven&#x27;t repeated it anywhere you&#x27;ll see.</p>
+<p><strong>Things to know before you submit:</strong></p>
+<ul>
+<li><strong>The SFT price can only be quoted after the conversations exist.</strong> Training is charged on the tokens in the training rows (times 4 epochs by default), and right now there are none. Once the conversations are generated, I can run the training dry run again on the new Dataset for a real number.</li>
+<li><strong>Training on this data won&#x27;t report turn-by-turn scores, because there are no test rows.</strong> Your 20 scenarios are scored only by evaluations that play whole conversations. So after training you&#x27;d need another student evaluation, about $1.43 each, to compare with the baseline.</li>
+<li><strong><code>validation_max_total_length: 30000</code> doesn&#x27;t lower the price.</strong> 30000 is already the default. The setting does move the estimate, though: with 10000 the same run prices at $33.80. I wouldn&#x27;t lower it: the system prompt alone is 4,330 characters, so many real conversations would be longer than 10000 and get dropped. I kept 30000.</li>
+<li><strong>I added one setting you didn&#x27;t ask for:</strong> <code>generation_iteration_size: 12</code>. The default batch is 128, and the job can add up to one extra batch beyond the target. With 12 it stays at about 12 conversations.</li>
+<li><strong>The 16-message cap per conversation is probably too low.</strong> Tool calls and their results count toward it. A lookup, availability check, read-back, confirmation and change can go past 16 messages, and a conversation that hits the cap is thrown away but still paid for. Raising it to around 30 before submitting is worth considering. It also applies to every later evaluation, so it&#x27;s your call.</li>
+<li><strong>&quot;Baseline&quot; here means the untrained student.</strong> If you also want the teacher&#x27;s score on your 20 scenarios as a reference point, I can price that too.</li>
+</ul>
+<p>Everything is recorded:</p>
+<ul>
+<li>the config: <code>rollout-simulation-train/run-12/input/config.yaml</code></li>
+<li>the price details: <code>run-12/run.md</code></li>
+<li>the price files, without balance amounts: <code>dry-runs/</code></li>
+<li>the run log: <code>log.md</code></li>
+</ul>
+<p>Tell me which jobs to submit, and whether to raise the message cap first.</p></div>
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>

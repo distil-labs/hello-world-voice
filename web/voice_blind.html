@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can You Hear the Difference? · Live Voice Blind Test</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#090d12;
+  --surface:#10161f;
+  --surface-2:#151d28;
+  --border:#233042;
+  --text:#edf2f7;
+  --muted:#8a99ad;
+  --neutral:#475569;
+  --small:#10b981;
+  --baseline:#3b82f6;
+  --danger:#ef4444;
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text)}
+.page{
+  max-width:1360px;margin:0 auto;padding:18px 22px 24px;
+  display:flex;flex-direction:column;gap:14px;min-height:100vh;
+}
+header{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding-bottom:12px;border-bottom:1px solid var(--border);
+}
+h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-0.015em}
+.subhead{color:var(--muted);font-size:13px;margin-top:2px}
+.header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+button{
+  cursor:pointer;border:1px solid transparent;border-radius:10px;padding:9px 14px;
+  font:inherit;font-weight:600;color:var(--text);background:#1e293b;
+  transition:background .15s,border-color .15s,opacity .15s,transform .08s;
+}
+button:hover:not(:disabled){background:#28364c}
+button:disabled{opacity:.42;cursor:not-allowed}
+.btn-muted{background:#161e29;border-color:var(--border);color:#cbd5e1}
+.btn-muted.active-mute{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.55);color:#fcd34d}
+.btn-reveal{
+  background:#f8fafc;color:#090d12;border-color:#f8fafc;padding:9px 18px;font-weight:700;
+}
+.btn-reveal:hover:not(:disabled){background:#e2e8f0}
+.btn-reveal.revealed{
+  background:#16202e;color:#94a3b8;border-color:var(--border);
+}
+.btn-call{
+  width:100%;display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  padding:12px 16px;font-size:15px;font-weight:700;
+  background:#1e293b;border:1px solid #334155;color:#f8fafc;
+}
+.btn-call:hover:not(:disabled){background:#293548;border-color:#475569}
+.btn-call.live{
+  background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.55);color:#fecaca;
+}
+.btn-call.live:hover:not(:disabled){background:rgba(239,68,68,.28)}
+.live-dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:none}
+.slot.live-active .live-dot{display:inline-block;animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+
+.banner{
+  padding:10px 14px;border-radius:10px;font-size:13.5px;
+  background:#231114;border:1px solid rgba(239,68,68,.45);color:#fecaca;
+  display:none;
+}
+.banner.visible{display:block}
+
+.slots{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;flex:1;
+}
+@media(max-width:860px){.slots{grid-template-columns:1fr}}
+
+.slot{
+  background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--neutral);
+  border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;
+  min-height:520px;max-height:calc(100vh - 140px);
+  transition:border-top-color .2s,box-shadow .2s;
+}
+.slot.live-active{box-shadow:0 0 0 1px rgba(255,255,255,.16),0 16px 38px rgba(0,0,0,.45)}
+.slot.revealed-small{border-top-color:var(--small)}
+.slot.revealed-baseline{border-top-color:var(--baseline)}
+
+.slot-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.slot-title{margin:0;font-size:20px;font-weight:700;letter-spacing:-0.01em}
+
+.state-pill{
+  font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+  padding:3px 10px;border-radius:999px;background:#1d2634;color:var(--muted);
+}
+.state-pill.ready{background:rgba(148,163,184,.16);color:#cbd5e1}
+.state-pill.connecting{background:rgba(245,158,11,.2);color:#fcd34d}
+.state-pill.listening{background:rgba(16,185,129,.2);color:#6ee7b7}
+.state-pill.thinking{background:rgba(59,130,246,.22);color:#93c5fd}
+.state-pill.speaking{background:rgba(168,85,247,.24);color:#d8b4fe}
+.state-pill.error{background:rgba(239,68,68,.22);color:#fca5a5}
+
+.reveal-box{
+  display:none;
+  border-radius:10px;
+  padding:12px 14px;
+  border:1px solid var(--border);
+  background:var(--surface-2);
+}
+.reveal-box.visible{display:block}
+.slot.revealed-small .reveal-box{
+  border-color:rgba(16,185,129,.55);
+  background:rgba(16,185,129,.1);
+}
+.slot.revealed-baseline .reveal-box{
+  border-color:rgba(59,130,246,.55);
+  background:rgba(59,130,246,.1);
+}
+.reveal-name{font-size:16px;font-weight:700;color:#f8fafc}
+.reveal-sub{
+  font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  color:var(--muted);margin-top:2px;word-break:break-all;
+}
+.reveal-metrics{
+  margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);
+  display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#cbd5e1;
+  font-variant-numeric:tabular-nums;
+}
+.reveal-metrics strong{color:#f8fafc}
+
+.transcript{
+  flex:1;overflow:auto;padding:6px 2px;display:flex;flex-direction:column;gap:10px;
+  scroll-behavior:smooth;
+}
+.empty-hint{color:var(--muted);font-size:14px;margin:8px 0}
+
+.msg{display:flex;flex-direction:column;gap:4px;max-width:92%}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.msg.assistant{align-self:flex-start;align-items:flex-start}
+.msg-role{
+  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+}
+.bubble{
+  padding:10px 13px;border-radius:12px;font-size:15px;line-height:1.45;
+  white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.msg.user .bubble{background:#1b2636;border:1px solid #2b3b52;color:#f1f5f9}
+.msg.user.interim .bubble{opacity:.7;font-style:italic;border-style:dashed}
+.msg.assistant .bubble{background:#0b1016;border:1px solid var(--border);color:#e2e8f0}
+
+.audio-sink{display:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1>Can You Hear the Difference?</h1>
+      <div class="subhead">Live Voice Blind Test &mdash; call both models, then reveal who is who</div>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="mute-btn" class="btn-muted" disabled>Mute mic</button>
+      <button type="button" id="new-round-btn" class="btn-muted">New round</button>
+      <button type="button" id="reveal-btn" class="btn-reveal">Reveal</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="status"></div>
+
+  <section class="slots">
+    <article class="slot" data-slot="A">
+      <div class="slot-head">
+        <h2 class="slot-title">Model A</h2>
+        <span class="state-pill" data-state>Loading</span>
+      </div>
+      <div class="reveal-box" data-reveal-box>
+        <div class="reveal-name" data-reveal-name></div>
+        <div class="reveal-sub" data-reveal-model></div>
+        <div class="reveal-metrics" data-reveal-metrics></div>
+      </div>
+      <button type="button" class="btn-call" data-call disabled>
+        <span class="live-dot"></span><span data-call-label>Call Model A</span>
+      </button>
+      <div class="transcript" data-transcript>
+        <p class="empty-hint">Click Call Model A to speak.</p>
+      </div>
+      <div class="audio-sink" data-audio></div>
+    </article>
+
+    <article class="slot" data-slot="B">
+      <div class="slot-head">
+        <h2 class="slot-title">Model B</h2>
+        <span class="state-pill" data-state>Loading</span>
+      </div>
+      <div class="reveal-box" data-reveal-box>
+        <div class="reveal-name" data-reveal-name></div>
+        <div class="reveal-sub" data-reveal-model></div>
+        <div class="reveal-metrics" data-reveal-metrics></div>
+      </div>
+      <button type="button" class="btn-call" data-call disabled>
+        <span class="live-dot"></span><span data-call-label>Call Model B</span>
+      </button>
+      <div class="transcript" data-transcript>
+        <p class="empty-hint">Click Call Model B to speak.</p>
+      </div>
+      <div class="audio-sink" data-audio></div>
+    </article>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+<script>
+(function () {
+  const SLOTS = {};
+  const REVEAL_NAMES = {
+    small: "Qwen3.5-4B · Voice SFT+RL (Self-Hosted)",
+    baseline: "GPT-6 Luna · Cloud Frontier",
+  };
+
+  let laneStatus = {};
+  let voiceReady = false;
+  let activeSlotId = null;
+  let activeRoom = null;
+  let micMuted = false;
+  let revealed = false;
+
+  const bannerEl = document.getElementById("banner");
+  const muteBtn = document.getElementById("mute-btn");
+  const newRoundBtn = document.getElementById("new-round-btn");
+  const revealBtn = document.getElementById("reveal-btn");
+
+  function showError(msg) {
+    bannerEl.textContent = msg;
+    bannerEl.className = "banner visible";
+  }
+
+  function hideError() {
+    bannerEl.textContent = "";
+    bannerEl.className = "banner";
+  }
+
+  function fmtMs(v) {
+    if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+    return `${Math.round(Number(v)).toLocaleString()} ms`;
+  }
+
+  function pickOrder() {
+    const params = new URLSearchParams(window.location.search);
+    const override = (params.get("order") || "").toLowerCase();
+    if (override === "4b-first" || override === "small-first") {
+      return ["small", "baseline"];
+    }
+    if (override === "luna-first" || override === "baseline-first") {
+      return ["baseline", "small"];
+    }
+    return Math.random() < 0.5 ? ["small", "baseline"] : ["baseline", "small"];
+  }
+
+  function setSlotState(slotId, text, cls) {
+    const s = SLOTS[slotId];
+    if (!s) return;
+    s.stateEl.textContent = text;
+    s.stateEl.className = `state-pill ${cls || ""}`;
+  }
+
+  function assignOrder() {
+    const [laneA, laneB] = pickOrder();
+    SLOTS.A.laneId = laneA;
+    SLOTS.B.laneId = laneB;
+    updateSlotReady();
+  }
+
+  function updateSlotReady() {
+    for (const id of ["A", "B"]) {
+      const s = SLOTS[id];
+      const info = laneStatus[s.laneId];
+      s.configured = Boolean(info && info.configured);
+      s.modelId = (info && info.model) || "";
+      s.callBtn.disabled = !(s.configured && voiceReady);
+      if (activeSlotId !== id) {
+        setSlotState(id, s.configured ? "Ready" : "Unavailable", s.configured ? "ready" : "");
+      }
+    }
+  }
+
+  function renderRevealBox(slotId) {
+    const s = SLOTS[slotId];
+    const isSmall = s.laneId === "small";
+    s.root.classList.toggle("revealed-small", revealed && isSmall);
+    s.root.classList.toggle("revealed-baseline", revealed && !isSmall);
+    s.revealBoxEl.classList.toggle("visible", revealed);
+    if (!revealed) return;
+
+    const identity = REVEAL_NAMES[s.laneId] || s.laneId;
+    s.revealNameEl.textContent = identity;
+    s.revealModelEl.textContent = s.modelId || s.laneId;
+
+    const m = s.metrics;
+    const mEl = s.revealMetricsEl;
+    while (mEl.firstChild) mEl.removeChild(mEl.firstChild);
+
+    if (!m || (!m.turn_count && m.avg_e2e_ms == null && m.e2e_ms == null && m.avg_llm_ttft_ms == null)) {
+      const span = document.createElement("span");
+      span.textContent = "Not called yet in this round";
+      mEl.appendChild(span);
+    } else {
+      const avgE2E = m.avg_e2e_ms ?? m.e2e_ms;
+      const avgTtft = m.avg_llm_ttft_ms ?? m.llm_ttft_ms;
+      const items = [
+        ["Avg E2E", fmtMs(avgE2E)],
+        ["Avg LLM TTFT", fmtMs(avgTtft)],
+        ["Turns", String(m.turn_count ?? 0)],
+      ];
+      for (const [k, v] of items) {
+        const span = document.createElement("span");
+        const b = document.createElement("strong");
+        b.textContent = v;
+        span.textContent = `${k}: `;
+        span.appendChild(b);
+        mEl.appendChild(span);
+      }
+    }
+
+    const shortName = isSmall ? "Qwen3.5-4B Voice SFT+RL" : "GPT-6 Luna";
+    for (const el of s.transcriptEl.querySelectorAll(".msg.assistant .msg-role")) {
+      el.textContent = shortName;
+    }
+  }
+
+  function setRevealed(next) {
+    revealed = Boolean(next);
+    revealBtn.classList.toggle("revealed", revealed);
+    revealBtn.textContent = revealed ? "Hide Reveal" : "Reveal";
+    renderRevealBox("A");
+    renderRevealBox("B");
+    if (!revealed) {
+      for (const id of ["A", "B"]) {
+        for (const el of SLOTS[id].transcriptEl.querySelectorAll(".msg.assistant .msg-role")) {
+          el.textContent = `Model ${id}`;
+        }
+      }
+    }
+  }
+
+  function clearSlot(slotId) {
+    const s = SLOTS[slotId];
+    s.interimEl = null;
+    s.lastFinalUserEl = null;
+    s.lastFinalUserText = null;
+    s.lastFinalUserHasId = false;
+    s.seenItems.clear();
+    s.metrics = null;
+    while (s.transcriptEl.firstChild) s.transcriptEl.removeChild(s.transcriptEl.firstChild);
+    const p = document.createElement("p");
+    p.className = "empty-hint";
+    p.textContent = `Click Call Model ${slotId} to speak.`;
+    s.transcriptEl.appendChild(p);
+  }
+
+  function appendTranscript(slotId, msg) {
+    const s = SLOTS[slotId];
+    if (!s) return;
+    for (const hint of s.transcriptEl.querySelectorAll(".empty-hint")) hint.remove();
+
+    if (msg.role === "user" && !msg.is_final) {
+      if (!s.interimEl) {
+        const wrap = document.createElement("div");
+        wrap.className = "msg user interim";
+        const role = document.createElement("span");
+        role.className = "msg-role";
+        role.textContent = "Caller (listening…)";
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        wrap.appendChild(role);
+        wrap.appendChild(bubble);
+        s.transcriptEl.appendChild(wrap);
+        s.interimEl = wrap;
+      }
+      s.interimEl.querySelector(".bubble").textContent = msg.text;
+      s.transcriptEl.scrollTop = s.transcriptEl.scrollHeight;
+      return;
+    }
+
+    if (msg.role === "user" && s.interimEl) {
+      s.interimEl.remove();
+      s.interimEl = null;
+    }
+
+    if (msg.item_id && s.seenItems.has(msg.item_id)) {
+      const existing = s.seenItems.get(msg.item_id);
+      existing.querySelector(".bubble").textContent = msg.text;
+      return;
+    }
+
+    if (
+      msg.role === "user" &&
+      s.lastFinalUserEl &&
+      !s.lastFinalUserHasId &&
+      s.lastFinalUserText === msg.text
+    ) {
+      if (msg.item_id) {
+        s.seenItems.set(msg.item_id, s.lastFinalUserEl);
+        s.lastFinalUserHasId = true;
+      }
+      return;
+    }
+
+    const wrap = document.createElement("div");
+    wrap.className = `msg ${msg.role}`;
+    const role = document.createElement("span");
+    role.className = "msg-role";
+    if (msg.role === "user") {
+      role.textContent = "Caller";
+    } else if (revealed) {
+      role.textContent = s.laneId === "small" ? "Qwen3.5-4B Voice SFT+RL" : "GPT-6 Luna";
+    } else {
+      role.textContent = `Model ${slotId}`;
+    }
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = msg.text;
+    wrap.appendChild(role);
+    wrap.appendChild(bubble);
+
+    if (msg.role === "assistant") {
+      s.lastFinalUserEl = null;
+      s.lastFinalUserText = null;
+      s.lastFinalUserHasId = false;
+    } else {
+      s.lastFinalUserEl = wrap;
+      s.lastFinalUserText = msg.text;
+      s.lastFinalUserHasId = Boolean(msg.item_id);
+    }
+
+    s.transcriptEl.appendChild(wrap);
+    if (msg.item_id) s.seenItems.set(msg.item_id, wrap);
+    s.transcriptEl.scrollTop = s.transcriptEl.scrollHeight;
+  }
+
+  async function disconnectActive() {
+    const prevSlot = activeSlotId;
+    const room = activeRoom;
+    activeSlotId = null;
+    activeRoom = null;
+    muteBtn.disabled = true;
+    muteBtn.classList.remove("active-mute");
+    muteBtn.textContent = "Mute mic";
+    micMuted = false;
+
+    if (prevSlot && SLOTS[prevSlot]) {
+      const s = SLOTS[prevSlot];
+      s.root.classList.remove("live-active");
+      s.callBtn.classList.remove("live");
+      s.callLabelEl.textContent = `Call Model ${prevSlot}`;
+      while (s.audioEl.firstChild) s.audioEl.removeChild(s.audioEl.firstChild);
+      if (s.configured) setSlotState(prevSlot, "Ready", "ready");
+    }
+    if (room) {
+      try { await room.disconnect(); } catch (_) {}
+    }
+  }
+
+  async function startVoiceCall(slotId) {
+    if (!window.LivekitClient || !window.LivekitClient.Room) {
+      showError("LiveKit browser SDK failed to load from CDN. Check internet access and reload.");
+      return;
+    }
+    const s = SLOTS[slotId];
+    if (!s || !s.configured || !voiceReady) return;
+
+    if (activeSlotId === slotId) {
+      await disconnectActive();
+      return;
+    }
+    if (activeRoom) {
+      await disconnectActive();
+    }
+
+    hideError();
+    setSlotState(slotId, "Connecting", "connecting");
+    s.callBtn.disabled = true;
+
+    try {
+      const res = await fetch("/api/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lane: s.laneId }),
+      });
+      const session = await res.json();
+      if (!res.ok) throw new Error(session.error || `HTTP ${res.status}`);
+
+      const { Room, RoomEvent, Track } = window.LivekitClient;
+      const room = new Room({ adaptiveStream: true, dynacast: true });
+      const decoder = new TextDecoder();
+
+      room.on(RoomEvent.TrackSubscribed, (track) => {
+        if (track.kind === Track.Kind.Audio) {
+          const el = track.attach();
+          el.autoplay = true;
+          s.audioEl.appendChild(el);
+        }
+      });
+      room.on(RoomEvent.TrackUnsubscribed, (track) => {
+        if (track.kind === Track.Kind.Audio) {
+          for (const el of track.detach()) el.remove();
+        }
+      });
+      room.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
+        if (topic && topic !== "voice_ui") return;
+        let msg;
+        try { msg = JSON.parse(decoder.decode(payload)); } catch (_) { return; }
+
+        if (msg.type === "meta") {
+          if (msg.model) s.modelId = msg.model;
+          if (revealed) renderRevealBox(slotId);
+        } else if (msg.type === "state") {
+          const st = msg.agent_state || "";
+          if (st === "speaking") setSlotState(slotId, "Speaking", "speaking");
+          else if (st === "thinking") setSlotState(slotId, "Thinking", "thinking");
+          else if (st === "listening") setSlotState(slotId, "Listening", "listening");
+        } else if (msg.type === "transcript") {
+          appendTranscript(slotId, msg);
+        } else if (msg.type === "metrics") {
+          s.metrics = msg;
+          if (revealed) renderRevealBox(slotId);
+        }
+      });
+      room.on(RoomEvent.Disconnected, () => {
+        if (activeRoom === room) disconnectActive();
+      });
+
+      await room.connect(session.url, session.token);
+      await room.startAudio();
+      await room.localParticipant.setMicrophoneEnabled(true);
+
+      activeSlotId = slotId;
+      activeRoom = room;
+      s.root.classList.add("live-active");
+      s.callBtn.classList.add("live");
+      s.callLabelEl.textContent = "End call";
+      setSlotState(slotId, "Listening", "listening");
+      muteBtn.disabled = false;
+    } catch (err) {
+      setSlotState(slotId, "Error", "error");
+      showError(`Could not connect Model ${slotId}: ${err.message}`);
+      if (activeSlotId === slotId) await disconnectActive();
+    } finally {
+      s.callBtn.disabled = !(s.configured && voiceReady);
+    }
+  }
+
+  async function startNewRound() {
+    if (activeRoom) await disconnectActive();
+    setRevealed(false);
+    clearSlot("A");
+    clearSlot("B");
+    assignOrder();
+  }
+
+  for (const card of document.querySelectorAll(".slot[data-slot]")) {
+    const id = card.dataset.slot;
+    SLOTS[id] = {
+      id,
+      laneId: id === "A" ? "small" : "baseline",
+      modelId: "",
+      configured: false,
+      root: card,
+      stateEl: card.querySelector("[data-state]"),
+      revealBoxEl: card.querySelector("[data-reveal-box]"),
+      revealNameEl: card.querySelector("[data-reveal-name]"),
+      revealModelEl: card.querySelector("[data-reveal-model]"),
+      revealMetricsEl: card.querySelector("[data-reveal-metrics]"),
+      callBtn: card.querySelector("[data-call]"),
+      callLabelEl: card.querySelector("[data-call-label]"),
+      transcriptEl: card.querySelector("[data-transcript]"),
+      audioEl: card.querySelector("[data-audio]"),
+      seenItems: new Map(),
+      interimEl: null,
+      lastFinalUserEl: null,
+      lastFinalUserText: null,
+      lastFinalUserHasId: false,
+      metrics: null,
+    };
+    SLOTS[id].callBtn.addEventListener("click", () => startVoiceCall(id));
+  }
+
+  muteBtn.addEventListener("click", async () => {
+    if (!activeRoom || !activeRoom.localParticipant) return;
+    micMuted = !micMuted;
+    await activeRoom.localParticipant.setMicrophoneEnabled(!micMuted);
+    muteBtn.classList.toggle("active-mute", micMuted);
+    muteBtn.textContent = micMuted ? "Unmute mic" : "Mute mic";
+  });
+
+  newRoundBtn.addEventListener("click", startNewRound);
+  revealBtn.addEventListener("click", () => setRevealed(!revealed));
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea") return;
+    if (e.key.toLowerCase() === "r") {
+      setRevealed(!revealed);
+    }
+  });
+
+  async function init() {
+    if (!window.LivekitClient || !window.LivekitClient.Room) {
+      showError("LiveKit browser SDK failed to load from CDN. Check internet access and reload.");
+    }
+    try {
+      const res = await fetch("/api/status");
+      const status = await res.json();
+      voiceReady = Boolean(status.voice_ready);
+      for (const info of status.lanes || []) {
+        laneStatus[info.lane] = info;
+      }
+      if (!voiceReady) {
+        showError(`Missing voice credentials: ${(status.missing_voice_env || []).join(", ")}.`);
+      }
+      assignOrder();
+    } catch (err) {
+      showError(`Could not load /api/status: ${err.message}`);
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>

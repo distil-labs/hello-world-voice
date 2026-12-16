@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Agent evaluation | Demo</title>
+<style>
+:root{color-scheme:light;--ink:#17243a;--muted:#52647a;--blue:#2459ba;--line:#d8e2ee}*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:48px 24px}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.1;margin:.25em 0}h2{margin-top:0}.eyebrow{color:var(--blue);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.75rem}.lead{color:var(--muted);max-width:70ch}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:28px 0}.card,section{background:white;border:1px solid var(--line);border-radius:14px;padding:22px}.value{font-size:2rem;font-weight:750;color:var(--blue)}.label{font-weight:650}.note{font-size:.88rem;color:var(--muted)}section{margin:16px 0}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:10px;border-bottom:1px solid var(--line)}.comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}.trace{background:#f6f8fc;border-radius:10px;padding:16px}.trace h3{margin:0 0 8px}code{font-size:.9em}.warn{border-left:4px solid #d48d1f;background:#fff9ed;padding:12px 16px}.bar{height:7px;background:#e6edf7;border-radius:10px;margin-top:12px}.bar span{display:block;height:100%;background:#416fd2;border-radius:10px}
+</style></head><body><main>
+<div class="eyebrow">Reservation agent · evaluation snapshot</div><h1>From baseline to fine-tuned model</h1><p class="lead">Twenty simulated scenarios were evaluated separately for each model. Strict binary judging requires every scenario criterion to pass.</p>
+<section><h2>Strict binary results</h2><table><thead><tr><th>Model</th><th>Pass rate</th><th>Scenarios passed</th></tr></thead><tbody>
+<tr><td>Qwen3.5-4B base</td><td>40%</td><td>8 / 20</td></tr>
+<tr><td>Qwen3.5-4B (Distil SFT)</td><td>85%</td><td>17 / 20</td></tr>
+<tr><td>GLM-5.3</td><td>90%</td><td>18 / 20</td></tr>
+<tr><td>GPT-6 Luna</td><td>95%</td><td>19 / 20</td></tr>
+<tr><td>Kimi K3.1 Pro</td><td>100%</td><td>20 / 20</td></tr>
+</tbody></table><p class="note">Fine-tuning improved the strict pass rate by 45 percentage points. All models use the same 20 scenario specifications; conversations are generated separately, so simulated user turns can differ. This small, stochastic evaluation is illustrative.</p></section>
+<section><h2>Separate fractional-score evaluation</h2><p>A different judge run allowed partial credit. Its mean scores were 83.5% for base, 88% for the fine-tuned model, and 92.5% for GPT-6 Luna. These averages are not strict pass rates and cannot be substituted for the binary results.</p></section>
+<section><h2>One scenario: a full time slot</h2><p>A guest requests a table for four at 7:00; the availability tool returns that the slot is full and offers nearby times. The following is a condensed account of separately generated conversations from the fractional-score evaluation.</p><div class="comparison">
+<div class="trace"><h3>Base · judge score 0.75</h3><p>Offered nearby times, checked the chosen 6:30 slot, then collected the guest’s name and phone. It called <code>create_reservation</code> immediately after the guest supplied those details.</p><p class="note">The judge identified a missing readback and explicit final confirmation before creation.</p></div>
+<div class="trace"><h3>Fine-tuned · judge score 1.0</h3><p>Offered nearby times, collected name and phone, read back the table details, and asked whether to book. After the guest said yes, it called <code>create_reservation</code>.</p><p class="note">The judge marked the scenario criteria met.</p></div>
+<div class="trace"><h3>GPT-6 Luna · judge score 1.0</h3><p>Offered alternatives, checked the chosen 6:30 slot, read back the details and requested confirmation. After the guest said yes, it called <code>create_reservation</code>.</p></div></div></section>
+<section><h2>Latency and load</h2><p>In a direct-request natural-cache test, the fine-tuned model’s first-output P95 was 636–671 ms at 5–15 offered requests per second; visible-text P95 was 572–587 ms. A separate hosted baseline probe measured 1,068 ms first-output P95 at 1 request per second. These are different loads and do not measure a complete voice turn.</p><p>Voice-flow tests exercise the complete multi-turn path separately from direct model requests. At 15 model requests per second, an illustrative capacity is about 75 voice calls assuming two model requests per ten-second turn; this is a capacity estimate.</p><p class="note">The measurements above describe model response latency under the stated loads.</p></section>
+<section><h2>Training workflow</h2><p>The published quickstart budget is approximately $40 and one hour. The root dataset, simulated training dataset and SFT model each report a successful status. This illustrates the stock CLI sequence; use returned IDs in the placeholders and review the dry-run price before submitting either paid job.</p><pre><code>distil dataset create --data agent
+# Save the returned dataset ID as ROOT_DATASET.
+distil dataset rollout-simulation-train --dry-run "$ROOT_DATASET"
+distil dataset rollout-simulation-train "$ROOT_DATASET"
+# Save the returned dataset ID as TRAIN_DATASET.
+distil dataset status "$TRAIN_DATASET"
+distil slm create-from-dataset --training-type sft --dry-run "$TRAIN_DATASET"
+distil slm create-from-dataset --training-type sft "$TRAIN_DATASET"
+# Save the returned model ID as SLM.
+distil slm status "$SLM"</code></pre><p class="note">Dry-run prices are estimates for the selected inputs at the time of the request, not historical charges. This report did not submit any training or data-generation job.</p></section>
+</main></body></html>

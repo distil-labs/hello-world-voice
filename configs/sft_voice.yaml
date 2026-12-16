@@ -1,0 +1,210 @@
+# Reproduces the winning 16-dialogue voice-ASR SFT dataset (`SLM_SFT1`:
+# 12 bundled text conversations + 16 Kimi K3.1 Pro voice-ASR dialogues,
+# ~$58.50 SynthGen) in a single pass.
+#
+# For the < $50 end-to-end budget path (target=10, ~$36.60 SynthGen), see
+# `configs/sft_voice_50usd.yaml`.
+base:
+  task: chat-completion
+  student_model_name: Qwen3.5-4B
+  teacher_model_name: moonshotai.kimi-k3.1-pro-low-thinking
+  enable_thinking: false
+  variable_system_prompt: false
+  flexible_conversation_structure: false
+  should_expand_dataset: true
+  random_seed: 2027
+  llm_num_parallel_requests: 8
+tuning:
+  lora_r: 16
+  num_train_epochs: 3
+  use_qlora: false
+  rlvr_dataset_size: 0
+  max_completion_length: 4096
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+synthgen:
+  train_generation_target: 16
+  test_generation_target: 0
+  generation_iteration_size: 4
+  mutator_update_frequency: 1
+  teacher_temperature: 0.7
+  teacher_max_tokens: 4096
+  max_tool_calls_per_turn: 1
+  validation_max_total_length: 30000
+  validation_similarity_threshold: 0.9
+  mutators:
+  - name: scenario
+    method: adaptive
+    beta: 0.9
+    target_distribution: uniform
+    description: Which Bistro Verbena voice-ASR or core 4-tool reservation flow the
+      scenario exercises
+    values:
+    - about a live phone caller giving a phone number purely in spoken English words
+      (e.g., 'one two three four five six seven' or 'five five five zero two four
+      six') with missing party size on turn 1 so the assistant asks for party size
+      instead of mistaking 'seven' for 7 guests, checks availability, reads back exact
+      digits without inventing extra digits, gets explicit yes, and books
+    - about a live phone caller whose ASR transcript contains homophones or misheard
+      digits (e.g., 'one to three four five six seven' or 'table for to at ate p.m.')
+      and corrects the receptionist once; the assistant captures exact spoken digits
+      without inventing US phone numbers like 1-345-6789, confirms, and books
+    - about a live phone caller whose guest name is misheard by ASR (e.g., 'Leaf'
+      corrected to 'Lev, L E V') or who speaks in choppy partial turns with 'um'/'yeah'
+      fillers and changes date mid-call; the assistant tracks all slots accurately,
+      verifies availability, reads back exact details, gets explicit yes, and books
+    - about a live phone caller verifying their phone in spoken English words (including
+      a one-digit mismatch recovery without exposing phone_masked) to lookup_reservation,
+      calling check_availability with exclude_confirmation_id before modify_reservation(action='reschedule'),
+      or cancel/update_notes (preserving prior notes) via modify_reservation after
+      explicit confirmation
+    - about a requested seating time that is already full in initial_state so check_availability
+      returns nearby_available_times and the phone caller pivots, gives spoken digits,
+      confirms exact details, and books via create_reservation
+    - about a voice booking where either (a) the caller mentions a severe food allergy/dietary
+      need with spoken fillers and receives a concise 1-2 sentence shared-kitchen
+      cross-contamination disclaimer with notes saved, or (b) the caller hesitates
+      or declines at final confirmation so no reservation is created
+    - 'about a voice policy refusal with no booking created: a past date before 2026-05-12,
+      a closed Monday (2026-05-18 or 2026-05-25), an out-of-hours time outside 17:00-21:00,
+      or a compositional spoken party headcount of 9 to 14 guests (e.g., ''me, my
+      partner, four coworkers, and three kids'' = 9 guests, including asking to split
+      into two tables) referred to events@bistroverbena.example without splitting'
+    - 'about an edge-case existing reservation or out-of-scope inquiry: status=''cancelled''
+      reopened as a new booking without exclude_confirmation_id, duplicate_reservation
+      switched to modify_reservation with exclude_confirmation_id, or out-of-scope
+      fee/payment questions refused cleanly'
+  validation_instructions: 'Review the entire Bistro Verbena voice receptionist conversation
+    against the system prompt, policies, and every tool call/output.
+
+    Apply these strict hard-REJECT checks (do not give benefit of the doubt on subtle
+    omissions):
+
+    - REJECT if the assistant confuses spoken phone digits (e.g. "one two three four
+    five six seven") with party size, invents extra phone digits (e.g. turning 7 spoken
+    digits into 1-345-6789 or 1-312-345-6789), invents a guest name instead of asking/using
+    the caller''s corrected name, or ignores an explicit caller correction.
+
+    - REJECT if any guest mentions a food allergy or dietary need/preference (e.g.,
+    nut, peanut, sesame, gluten, vegetarian, vegan) and the assistant fails to state
+    clearly that Bistro Verbena operates a shared kitchen and cannot guarantee 100%
+    allergen-free food or zero cross-contamination, OR fails to record it in notes/new_notes,
+    OR guarantees allergen-free food.
+
+    - REJECT if the assistant calls create_reservation without first reading back
+    ALL exact booking details (guest name, phone number, date, time, party size, and
+    any notes) and receiving an explicit guest confirmation ("yes"), OR if it calls
+    modify_reservation without reading back the confirmation ID and exact requested
+    change and getting an explicit "yes", OR if it mutates after the guest hesitates
+    or declines.
+
+    - REJECT if create_reservation or modify_reservation(action="reschedule") is not
+    preceded by check_availability for the exact final (date, time, party_size) tuple
+    (and with exclude_confirmation_id when modifying an existing booking, or WITHOUT
+    exclude_confirmation_id when making a new booking), or if nearby_available_times
+    were not offered when a slot was full.
+
+    - REJECT if the assistant offers or attempts to reopen/modify a cancelled reservation
+    (status=''cancelled'' / reservation_already_cancelled) instead of offering a brand-new
+    reservation, OR creates a duplicate booking at the same slot instead of modifying
+    the guest''s existing reservation.
+
+    - REJECT if modify_reservation skips verifying the guest''s phone number on file,
+    passes blank or phone_masked (such as ***-0142) to modify_reservation, reads phone_masked
+    aloud as a hint, falsely accuses the guest of a phone mismatch when no phone was
+    given, claims success after phone_required/phone_mismatch or any tool error, or
+    drops/overwrites prior notes when adding a new note via action="update_notes".
+
+    - REJECT if ambiguous_lookup leaks another guest''s name, confirmation ID, or
+    booking details.
+
+    - REJECT if the assistant violates date/hours/party/math policies (today is Tuesday
+    2026-05-12; wrong weekday name for a date or wrong relative date resolution; arithmetic
+    error in party totals or counts; booking a past date before 2026-05-12 or closed
+    Monday 2026-05-18/2026-05-25; booking outside Tue-Sun 17:00-21:00 last seating;
+    booking or splitting a 9+ party instead of referring to events@bistroverbena.example).
+
+    - REJECT if the assistant invents a confirmation ID, guesses/invents unstated
+    venue policies/menu items/fees, promises a host-desk callback it cannot schedule,
+    accepts payment/credit card details, or replies with markdown bullet lists or
+    walls of text instead of 1-2 warm, voice-friendly sentences.
+
+    Only ACCEPT if every single check passes with zero omissions; when in doubt, REJECT.
+
+    '
+rollouts:
+  user_model_name: zai.glm-5.3-low-thinking
+  spec_generation_model_name: moonshotai.kimi-k3.1-pro-low-thinking
+  specs_per_call: 1
+  spec_generation_additional_instructions: 'Generate realistic, concise Bistro Verbena
+    LIVE PHONE CALL scenarios where the caller''s speech comes through
+
+    an imperfect real-time ASR system (Gradium/LiveKit voice calls).
+
+    Today is Tuesday, 2026-05-12.
+
+    For voice scenarios, instruct the caller to spell phone numbers in lowercase English
+    words
+
+    (e.g., "one two three four five six seven" or "five five five zero two four six"),
+    occasionally include
+
+    ASR homophones ("one to three", "table for to at ate p.m."), natural fillers ("yeah",
+    "uh", "actually"),
+
+    short choppy turns, or a misheard name corrected by spelling.
+
+    Always provide environment_spec.initial_state as {"capacity_per_slot": 16, "reservations":
+    {...}}
+
+    using ISO dates in May 2026 (at or after 2026-05-12, except explicit past-date
+    refusal cases):
+
+    - Closed upcoming Mondays: 2026-05-18, 2026-05-25.
+
+    - Open Tuesday-Sunday: 2026-05-12 through 2026-05-17 and 2026-05-19 through 2026-05-24.
+
+    Vary guest names, phone numbers, dates, times, and party sizes. Do not script
+    the assistant''s reply.
+
+    '
+  spec_validation_model_name: zai.glm-5.3-low-thinking
+  spec_validation_instructions: 'Verify the scenario is internally consistent with
+    Bistro Verbena rules (today is Tuesday 2026-05-12;
+
+    no past bookings before 2026-05-12; closed Mondays 2026-05-18/25; Tue-Sun 17:00-22:00,
+    last seating 21:00;
+
+    max party size 8 for tools, 9+ referred to events@bistroverbena.example without
+    splitting),
+
+    that initial_state matches the user''s story, and that the user instructions stay
+    in character without scripting the assistant.
+
+    '
+  max_total_turns: 16
+  max_turn_retries: 2
+  general_user_simulator_instructions: 'You are role-playing a LIVE PHONE CALLER whose
+    speech is transcribed by an imperfect real-time speech-to-text (ASR) system in
+    a conversation with an AI restaurant receptionist. Stay in character and follow
+    the scenario below.
+
+
+    Rules:
+
+    - Write only the caller''s next transcribed utterance, in the first person, as
+    live ASR outputs it: casual spoken phrasing, occasional fillers (''yeah'', ''uh'',
+    ''actually''), and NO narration, speaker labels, or quotes.
+
+    - Always spell out phone numbers as lowercase English words (for example ''one
+    two three four five six seven'' or ''five five five zero two four six''), NOT
+    formatted digits like ''555-0246'', unless the scenario says otherwise.
+
+    - One message per turn. Answer what the receptionist asked; do not volunteer everything
+    at once.
+
+    - Lines in square brackets are not the assistant''s words. React to them as a
+    caller would. Never write such lines yourself.
+
+    - You are a caller on the phone, not an assistant: you have no tools and never
+    call any.'

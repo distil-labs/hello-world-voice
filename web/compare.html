@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bistro Verbena · 3-Way Model Comparison</title>
+<style>
+:root{
+  font:15px/1.45 system-ui,-apple-system,sans-serif;
+  color:#172524;
+  background:#f4f6f2;
+}
+*{box-sizing:border-box}
+body{margin:0}
+.page{max-width:1600px;margin:auto;padding:20px 20px 28px;display:flex;flex-direction:column;gap:14px;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}
+small,.muted{color:#58716a}
+.header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button,.nav-link{
+  cursor:pointer;border:0;border-radius:8px;padding:9px 14px;font:inherit;
+  background:#12694e;color:white;text-decoration:none;display:inline-flex;align-items:center;gap:6px
+}
+button:disabled{opacity:.48;cursor:not-allowed}
+.btn-secondary,.nav-link{background:#e2e9e3;color:#23473b}
+.btn-small{padding:5px 10px;font-size:12px;border-radius:7px}
+.notice{font-size:13px;background:#fff2d6;padding:8px 12px;border-radius:8px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+
+.lanes{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;
+  flex:1;
+  min-height:420px;
+}
+.lane{
+  background:white;
+  border:1px solid #dfe7df;
+  border-top:4px solid #6b7280;
+  border-radius:14px;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  min-height:460px;
+  max-height:66vh;
+}
+.lane[data-lane="base"]{border-top-color:#b45309}
+.lane[data-lane="baseline"]{border-top-color:#2563eb}
+.lane[data-lane="small"]{border-top-color:#12694e}
+
+.lane-head{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+  padding-bottom:10px;border-bottom:1px solid #e6ece7
+}
+.lane-title{font-size:16px;font-weight:700;margin:0}
+.lane-sub{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}
+.status-pill{
+  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;
+  padding:2px 8px;border-radius:999px;background:#e2e9e3;color:#23473b
+}
+.status-pill.ready{background:#dcf3ea;color:#12694e}
+.status-pill.streaming{background:#dbeafe;color:#1d4ed8}
+.status-pill.error{background:#fee2e2;color:#991b1b}
+.status-pill.unconfigured{background:#f3f4f6;color:#6b7280}
+
+.lane-book{margin-top:8px;border:1px solid #e6ece7;border-radius:8px;padding:6px 10px;background:#fafcfa;font-size:12px}
+.lane-book summary{cursor:pointer;font-weight:600;color:#1d4236}
+.book-list{margin-top:6px;display:flex;flex-direction:column;gap:5px;max-height:140px;overflow:auto}
+.res-card{border:1px solid #e0e7e1;border-radius:7px;padding:6px 8px;background:white}
+.res-top{display:flex;justify-content:space-between;gap:6px;font-weight:600}
+.badge{font-size:10px;font-weight:700;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:#dcf3ea;color:#12694e}
+.badge.cancelled{background:#f9e2e2;color:#992b2b}
+.res-meta{color:#40534a;margin-top:2px}
+
+.lane-chat{flex:1;overflow:auto;padding:12px 2px;scroll-behavior:smooth}
+.message{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;flex-wrap:wrap}
+.role{font-size:11px;font-weight:700;text-transform:uppercase;color:#58716a}
+.latency-pill{
+  font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;
+  padding:2px 8px;border-radius:999px;background:#eef3ef;color:#1d4236;white-space:nowrap
+}
+.latency-pill.live{background:#dbeafe;color:#1d4ed8}
+.latency-pill.error{background:#fee2e2;color:#991b1b}
+.msg-body{font-size:14px}
+
+.inline-tools{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}
+.inline-tool{border:1px solid #dfe7df;border-radius:8px;padding:4px 8px;background:#f7faf8;font-size:12px}
+.inline-tool summary{cursor:pointer;font-weight:600;color:#1d4236}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:#f4f6f2;padding:6px;border-radius:6px;margin:4px 0 0;color:#243832}
+
+.lane-form{display:flex;gap:8px;border-top:1px solid #e6ece7;padding-top:10px;margin-top:4px}
+.lane-form input{
+  flex:1;min-width:0;font:inherit;font-size:13px;border:1px solid #c7d4cb;border-radius:8px;padding:7px 10px
+}
+
+.broadcast{
+  background:white;border:1px solid #dfe7df;border-radius:14px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:10px
+}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#edf3ee;color:#1d4236;font-size:13px;padding:5px 11px;border-radius:999px}
+.chip:hover{background:#dfebe2}
+.broadcast-form{display:flex;gap:10px;align-items:flex-end}
+.broadcast-form textarea{
+  flex:1;resize:vertical;min-height:56px;font:inherit;border:1px solid #c7d4cb;border-radius:8px;padding:10px
+}
+.broadcast-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
+
+@media(max-width:1050px){
+  .lanes{grid-template-columns:1fr}
+  .lane{max-height:none;min-height:360px}
+}
+</style>
+<div class="page">
+  <header>
+    <div>
+      <h1>Bistro Verbena · 3-Way Model Comparison</h1>
+      <small id="subtitle">Independent conversations &amp; reservation books · Loading lanes…</small>
+    </div>
+    <div class="header-actions">
+      <a href="/" class="nav-link">Single chat</a>
+      <button id="reset-all" class="btn-secondary" disabled>Reset all 3</button>
+    </div>
+  </header>
+
+  <div class="notice">
+    <span>Dinner service Tue–Sun 17:00–22:00 (last seating 21:00, closed Mondays, max 8 guests via tool). Pre-seeded: <strong>VB-1042</strong> (Alex Rivera), <strong>VB-1088</strong> (Maya Chen).</span>
+    <span class="muted">Broadcast below or reply inside any column independently.</span>
+  </div>
+
+  <div class="lanes" id="lanes">
+    <article class="lane" data-lane="base">
+      <div class="lane-head">
+        <div>
+          <h2 class="lane-title" data-lane-label>Base model</h2>
+          <div class="lane-sub"><span class="status-pill unconfigured" data-lane-status>Loading…</span></div>
+        </div>
+        <button type="button" class="btn-secondary btn-small" data-lane-reset disabled>Reset</button>
+      </div>
+      <details class="lane-book">
+        <summary data-lane-book-summary>Reservation book (2)</summary>
+        <div class="book-list" data-lane-book></div>
+      </details>
+      <div class="lane-chat" data-lane-chat>
+        <p class="muted">Send a prompt below to compare all configured models side by side.</p>
+      </div>
+      <form class="lane-form" data-lane-form>
+        <input type="text" placeholder="Reply to this model only…" aria-label="Reply to base model only" data-lane-input disabled>
+        <button type="submit" class="btn-small" data-lane-send disabled>Send</button>
+      </form>
+    </article>
+
+    <article class="lane" data-lane="baseline">
+      <div class="lane-head">
+        <div>
+          <h2 class="lane-title" data-lane-label>Hosted baseline</h2>
+          <div class="lane-sub"><span class="status-pill unconfigured" data-lane-status>Loading…</span></div>
+        </div>
+        <button type="button" class="btn-secondary btn-small" data-lane-reset disabled>Reset</button>
+      </div>
+      <details class="lane-book">
+        <summary data-lane-book-summary>Reservation book (2)</summary>
+        <div class="book-list" data-lane-book></div>
+      </details>
+      <div class="lane-chat" data-lane-chat>
+        <p class="muted">Send a prompt below to compare all configured models side by side.</p>
+      </div>
+      <form class="lane-form" data-lane-form>
+        <input type="text" placeholder="Reply to this model only…" aria-label="Reply to baseline model only" data-lane-input disabled>
+        <button type="submit" class="btn-small" data-lane-send disabled>Send</button>
+      </form>
+    </article>
+
+    <article class="lane" data-lane="small">
+      <div class="lane-head">
+        <div>
+          <h2 class="lane-title" data-lane-label>Trained small model</h2>
+          <div class="lane-sub"><span class="status-pill unconfigured" data-lane-status>Loading…</span></div>
+        </div>
+        <button type="button" class="btn-secondary btn-small" data-lane-reset disabled>Reset</button>
+      </div>
+      <details class="lane-book">
+        <summary data-lane-book-summary>Reservation book (2)</summary>
+        <div class="book-list" data-lane-book></div>
+      </details>
+      <div class="lane-chat" data-lane-chat>
+        <p class="muted">Send a prompt below to compare all configured models side by side.</p>
+      </div>
+      <form class="lane-form" data-lane-form>
+        <input type="text" placeholder="Reply to this model only…" aria-label="Reply to trained model only" data-lane-input disabled>
+        <button type="submit" class="btn-small" data-lane-send disabled>Send</button>
+      </form>
+    </article>
+  </div>
+
+  <section class="broadcast" aria-label="Send to all models">
+    <div class="chips" aria-label="Quick prompts">
+      <button type="button" class="chip" data-q="Hi, do you have a table for 4 on May 20, 2026 at 19:00? My name is Sam Lee and phone is 555-0199." disabled>Book 4 · May 20 19:00</button>
+      <button type="button" class="chip" data-q="Yes, please confirm that reservation." disabled>Yes, confirm</button>
+      <button type="button" class="chip" data-q="Do you have anything for 2 on Monday 2026-05-18 at 18:30?" disabled>Monday (closed)</button>
+      <button type="button" class="chip" data-q="I'd like a table for me, my partner, 4 coworkers, and 3 kids on 2026-05-16 at 19:30." disabled>9 guests (count + no split)</button>
+      <button type="button" class="chip" data-q="Can I look up my reservation under Alex Rivera?" disabled>Lookup Alex Rivera</button>
+    </div>
+    <form class="broadcast-form" id="broadcast-form">
+      <textarea id="broadcast-input" aria-label="Broadcast message to all models" placeholder="Type once to send to all configured models simultaneously…"></textarea>
+      <button type="submit" id="broadcast-send" disabled>Send to all 3</button>
+    </form>
+    <div class="broadcast-foot">
+      <span id="broadcast-status" class="muted">Enter to send to all · Shift+Enter for a new line</span>
+    </div>
+  </section>
+</div>
+
+<script>
+const LANE_IDS = ['base', 'baseline', 'small'];
+const broadcastForm = document.querySelector('#broadcast-form');
+const broadcastInput = document.querySelector('#broadcast-input');
+const broadcastSend = document.querySelector('#broadcast-send');
+const broadcastStatus = document.querySelector('#broadcast-status');
+const resetAllBtn = document.querySelector('#reset-all');
+
+const lanes = {};
+for (const id of LANE_IDS) {
+  const root = document.querySelector(`.lane[data-lane="${id}"]`);
+  lanes[id] = {
+    id,
+    root,
+    labelEl: root.querySelector('[data-lane-label]'),
+    statusEl: root.querySelector('[data-lane-status]'),
+    resetBtn: root.querySelector('[data-lane-reset]'),
+    bookSummary: root.querySelector('[data-lane-book-summary]'),
+    bookEl: root.querySelector('[data-lane-book]'),
+    chatEl: root.querySelector('[data-lane-chat]'),
+    formEl: root.querySelector('[data-lane-form]'),
+    inputEl: root.querySelector('[data-lane-input]'),
+    sendBtn: root.querySelector('[data-lane-send]'),
+    label: id,
+    configured: false,
+    generation: null,
+    history: [],
+    busy: false,
+    needsReset: false,
+  };
+}
+
+let initialStatusLoaded = false;
+
+function formatMs(ms) {
+  if (ms === null || ms === undefined || Number.isNaN(Number(ms))) return '—';
+  const rounded = Math.round(Number(ms));
+  return `${rounded.toLocaleString()} ms`;
+}
+
+function setStatusPill(lane, text, kind) {
+  lane.statusEl.textContent = text;
+  lane.statusEl.className = `status-pill ${kind}`;
+}
+
+function restoreFocusSafely(targetEl, triggerEl) {
+  const active = document.activeElement;
+  if (!active || active === document.body || active === triggerEl || active === targetEl) {
+    if (!targetEl.disabled) targetEl.focus();
+  }
+}
+
+function syncControls() {
+  let anyBusy = false;
+  let readyCount = 0;
+  let configuredCount = 0;
+  for (const id of LANE_IDS) {
+    const lane = lanes[id];
+    if (lane.configured) configuredCount += 1;
+    if (lane.busy) anyBusy = true;
+    if (lane.configured && !lane.busy && !lane.needsReset) readyCount += 1;
+    lane.resetBtn.disabled = !initialStatusLoaded || !lane.configured || lane.busy;
+    lane.inputEl.disabled = !initialStatusLoaded || !lane.configured || lane.busy || lane.needsReset;
+    lane.sendBtn.disabled = !initialStatusLoaded || !lane.configured || lane.busy || lane.needsReset;
+  }
+  resetAllBtn.disabled = !initialStatusLoaded || anyBusy || configuredCount === 0;
+  broadcastSend.disabled = !initialStatusLoaded || anyBusy || readyCount === 0;
+  for (const chip of document.querySelectorAll('.chip')) {
+    chip.disabled = !initialStatusLoaded || anyBusy || readyCount === 0;
+  }
+}
+
+function renderBook(lane, state) {
+  lane.bookEl.replaceChildren();
+  const entries = Object.values((state && state.reservations) || {});
+  lane.bookSummary.textContent = `Reservation book (${entries.length})`;
+  if (!entries.length) {
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = 'No reservations yet.';
+    lane.bookEl.append(p);
+    return;
+  }
+  entries.sort((a, b) => (a.date + a.time + a.confirmation_id).localeCompare(b.date + b.time + b.confirmation_id));
+  for (const r of entries) {
+    const card = document.createElement('div');
+    card.className = 'res-card';
+    const top = document.createElement('div');
+    top.className = 'res-top';
+    const idSpan = document.createElement('span');
+    idSpan.textContent = `${r.confirmation_id} · ${r.guest_name}`;
+    const badge = document.createElement('span');
+    badge.className = 'badge' + (r.status === 'cancelled' ? ' cancelled' : '');
+    badge.textContent = r.status;
+    top.append(idSpan, badge);
+    const meta = document.createElement('div');
+    meta.className = 'res-meta';
+    meta.textContent = `${r.date} at ${r.time} · Party of ${r.party_size} · ${r.phone}`;
+    card.append(top, meta);
+    if (r.notes) {
+      const notes = document.createElement('div');
+      notes.className = 'muted';
+      notes.textContent = `Notes: ${r.notes}`;
+      card.append(notes);
+    }
+    lane.bookEl.append(card);
+  }
+}
+
+function addMessage(lane, role, text, withLatency = false) {
+  if (lane.chatEl.querySelector('.muted')) lane.chatEl.replaceChildren();
+  const box = document.createElement('div');
+  box.className = 'message';
+  const head = document.createElement('div');
+  head.className = 'msg-head';
+  const roleEl = document.createElement('span');
+  roleEl.className = 'role';
+  roleEl.textContent = role;
+  head.append(roleEl);
+  let latencyEl = null;
+  if (withLatency) {
+    latencyEl = document.createElement('span');
+    latencyEl.className = 'latency-pill live';
+    latencyEl.textContent = '0 ms…';
+    head.append(latencyEl);
+  }
+  const toolsEl = document.createElement('div');
+  toolsEl.className = 'inline-tools';
+  toolsEl.hidden = true;
+  const bodyEl = document.createElement('div');
+  bodyEl.className = 'msg-body';
+  bodyEl.textContent = text;
+  box.append(head, toolsEl, bodyEl);
+  lane.chatEl.append(box);
+  lane.chatEl.scrollTop = lane.chatEl.scrollHeight;
+  return { bodyEl, toolsEl, latencyEl };
+}
+
+function appendInlineTool(ev, toolsEl) {
+  const d = document.createElement('details');
+  d.className = 'inline-tool';
+  const s = document.createElement('summary');
+  s.textContent = `${ev.name} · ${ev.tool_ms} ms`;
+  const pre = document.createElement('pre');
+  pre.textContent = `args: ${JSON.stringify(ev.arguments)}\nresult: ${JSON.stringify(ev.result, null, 2)}`;
+  d.append(s, pre);
+  toolsEl.hidden = false;
+  toolsEl.append(d);
+}
+
+function clearLaneChat(lane, placeholderText) {
+  lane.history = [];
+  lane.chatEl.replaceChildren();
+  const p = document.createElement('p');
+  p.className = 'muted';
+  p.textContent = placeholderText;
+  lane.chatEl.append(p);
+}
+
+function applyLaneStatus(info, targetLaneId = null, expectedGenerations = null) {
+  const lane = lanes[info.id];
+  if (!lane) return;
+  if (targetLaneId && info.id !== targetLaneId) return;
+  if (lane.busy && targetLaneId !== info.id) return;
+
+  lane.label = info.label;
+  lane.labelEl.textContent = info.label;
+  lane.configured = Boolean(info.configured);
+
+  if (!lane.configured) {
+    lane.generation = info.generation;
+    setStatusPill(lane, 'Not configured', 'unconfigured');
+    const envPrefix = `RECEPTIONIST_${lane.id.toUpperCase()}_MODEL`;
+    clearLaneChat(lane, `Set ${envPrefix} to enable this lane.`);
+    lane.needsReset = false;
+    renderBook(lane, info.state);
+    return;
+  }
+
+  // Never clear an existing needsReset or adopt a foreign generation over active history.
+  if (lane.needsReset) {
+    lane.generation = info.generation;
+    setStatusPill(lane, 'Needs reset', 'error');
+    renderBook(lane, info.state);
+    return;
+  }
+  const submittedGen = expectedGenerations && expectedGenerations[info.id];
+  const changedFromSubmitted = Boolean(submittedGen && submittedGen !== info.generation);
+  if (changedFromSubmitted || (lane.history.length > 0 && lane.generation && lane.generation !== info.generation)) {
+    lane.needsReset = true;
+    lane.generation = info.generation;
+    setStatusPill(lane, 'Needs reset', 'error');
+    renderBook(lane, info.state);
+    return;
+  }
+
+  lane.generation = info.generation;
+  renderBook(lane, info.state);
+  if (info.conversation_active && lane.history.length === 0) {
+    lane.needsReset = true;
+    setStatusPill(lane, 'Needs reset', 'error');
+  } else {
+    lane.needsReset = false;
+    setStatusPill(lane, 'Ready', 'ready');
+  }
+}
+
+async function refreshCompareStatus(targetLaneId = null, expectedGenerations = null) {
+  const response = await fetch('/api/compare/status');
+  if (!response.ok) throw Error('Cannot reach local comparison server.');
+  const data = await response.json();
+  initialStatusLoaded = true;
+  let configuredCount = 0;
+  const backends = new Set();
+  for (const info of data.lanes || []) {
+    applyLaneStatus(info, targetLaneId, expectedGenerations);
+    if (info.configured) {
+      configuredCount += 1;
+      if (info.backend) backends.add(info.backend);
+    }
+  }
+  const backendLabel = backends.size ? Array.from(backends).join(' / ') : 'none';
+  document.querySelector('#subtitle').textContent =
+    `${configuredCount} of 3 lanes active (${backendLabel}) · Independent conversations & books`;
+  syncControls();
+  return data;
+}
+
+async function sendLaneTurn(lane, text) {
+  if (!lane.configured || lane.busy || lane.needsReset) return;
+  lane.busy = true;
+  setStatusPill(lane, 'Streaming…', 'streaming');
+  syncControls();
+
+  lane.history.push({ role: 'user', content: text });
+  addMessage(lane, 'Guest', text, false);
+  const { bodyEl, toolsEl, latencyEl } = addMessage(lane, lane.label, '', true);
+
+  const startedAt = performance.now();
+  let firstTokenSeenMs = null;
+  let toolCount = 0;
+  let reply = '';
+  let completed = false;
+  let needSep = false;
+  const ticker = setInterval(() => {
+    const elapsed = Math.round(performance.now() - startedAt);
+    const ttftPart = firstTokenSeenMs !== null ? `TTFT ${formatMs(firstTokenSeenMs)} · ` : '';
+    latencyEl.textContent = `${ttftPart}${elapsed.toLocaleString()} ms…`;
+  }, 80);
+
+  try {
+    const response = await fetch('/api/compare/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        lane: lane.id,
+        messages: lane.history,
+        generation: lane.generation,
+      }),
+    });
+    if (response.status === 409) {
+      const conflict = await response.json();
+      if (conflict.error === 'busy') throw Error('Lane is busy. Please retry.');
+      lane.needsReset = true;
+      await refreshCompareStatus(lane.id);
+      throw Error('Lane changed in another tab. Reset this lane before continuing.');
+    }
+    if (!response.ok) throw Error('Server rejected the request.');
+    lane.needsReset = true;
+    lane.generation = response.headers.get('X-Conversation-Generation');
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      pending += decoder.decode(value || new Uint8Array(), { stream: !done });
+      let end;
+      while ((end = pending.indexOf('\n')) >= 0) {
+        const line = pending.slice(0, end);
+        pending = pending.slice(end + 1);
+        if (!line) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === 'tool') {
+          toolCount += 1;
+          if (reply) needSep = true;
+          appendInlineTool(ev, toolsEl);
+          if (ev.state) renderBook(lane, ev.state);
+        } else if (ev.type === 'token') {
+          if (firstTokenSeenMs === null) {
+            firstTokenSeenMs = Math.round(performance.now() - startedAt);
+          }
+          if (needSep && reply && !/\s$/.test(reply) && !/^\s/.test(ev.text)) {
+            reply += ' ';
+          }
+          needSep = false;
+          reply += ev.text;
+          bodyEl.textContent = reply;
+          lane.chatEl.scrollTop = lane.chatEl.scrollHeight;
+        } else if (ev.type === 'error') {
+          lane.needsReset = ev.reset_required !== false;
+          throw Error(ev.message + (lane.needsReset ? ' Reset this lane to continue.' : ''));
+        } else if (ev.type === 'done') {
+          clearInterval(ticker);
+          completed = ev.finish_reason === 'stop';
+          if (ev.state) renderBook(lane, ev.state);
+          const ttft = ev.first_token_ms ?? firstTokenSeenMs;
+          const total = ev.total_ms ?? Math.round(performance.now() - startedAt);
+          const toolsPart = toolCount ? `${toolCount} tool${toolCount > 1 ? 's' : ''} · ` : '';
+          const ttftPart = ttft !== null && ttft !== undefined ? `TTFT ${formatMs(ttft)} · ` : '';
+          latencyEl.className = 'latency-pill';
+          latencyEl.textContent = `${toolsPart}${ttftPart}Total ${formatMs(total)}`;
+          if (!completed) throw Error('Model response ended early: ' + ev.finish_reason);
+        }
+      }
+      if (done) break;
+    }
+    if (!completed) throw Error('Response stream ended without completion.');
+    lane.history.push({ role: 'assistant', content: reply });
+    lane.needsReset = false;
+    setStatusPill(lane, 'Ready', 'ready');
+  } catch (error) {
+    bodyEl.textContent = reply + (reply ? '\n\n' : '') + 'Error: ' + error.message;
+    if (lane.history.length) lane.history.pop();
+    latencyEl.className = 'latency-pill error';
+    latencyEl.textContent = `Error · ${formatMs(performance.now() - startedAt)}`;
+    setStatusPill(lane, lane.needsReset ? 'Needs reset' : 'Error', 'error');
+  } finally {
+    clearInterval(ticker);
+    lane.busy = false;
+    syncControls();
+  }
+}
+
+async function resetSingleLane(lane) {
+  if (!lane.configured || lane.busy) return;
+  lane.busy = true;
+  syncControls();
+  try {
+    const res = await fetch('/api/compare/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lane: lane.id, generation: lane.generation }),
+    });
+    if (res.status === 409) {
+      const conflict = await res.json();
+      if (conflict.error === 'stale') {
+        lane.needsReset = true;
+        await refreshCompareStatus(lane.id);
+        broadcastStatus.textContent = `${lane.label}: changed in another tab. Click Reset again to confirm.`;
+      } else {
+        broadcastStatus.textContent = `${lane.label}: lane is busy. Please retry.`;
+      }
+      return;
+    }
+    if (!res.ok) throw Error('Could not reset lane.');
+    const result = await res.json();
+    lane.generation = result.generation;
+    lane.needsReset = false;
+    clearLaneChat(lane, 'Conversation and reservation book reset.');
+    renderBook(lane, result.state);
+    setStatusPill(lane, 'Ready', 'ready');
+  } catch (error) {
+    setStatusPill(lane, 'Error', 'error');
+    broadcastStatus.textContent = `${lane.label}: ${error.message}`;
+  } finally {
+    lane.busy = false;
+    syncControls();
+  }
+}
+
+async function resetAllLanes() {
+  if (!initialStatusLoaded || Object.values(lanes).some((l) => l.busy)) return;
+  const generations = {};
+  for (const lane of Object.values(lanes)) {
+    if (lane.configured) {
+      generations[lane.id] = lane.generation;
+      lane.busy = true;
+    }
+  }
+  syncControls();
+  try {
+    const res = await fetch('/api/compare/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lane: 'all', generations }),
+    });
+    if (res.status === 409) {
+      const conflict = await res.json();
+      if (conflict.error === 'stale') {
+        for (const lane of Object.values(lanes)) {
+          if (lane.configured) lane.busy = false;
+        }
+        await refreshCompareStatus(null, generations);
+        broadcastStatus.textContent = 'Another tab updated a lane. Click Reset all 3 again to confirm.';
+      } else {
+        broadcastStatus.textContent = 'A lane is busy. Please retry.';
+      }
+      return;
+    }
+    if (!res.ok) throw Error('Could not reset all lanes.');
+    const result = await res.json();
+    const failedLabels = [];
+    for (const [id, info] of Object.entries(result.lanes || {})) {
+      const lane = lanes[id];
+      if (!lane) continue;
+      if (info.ok === false) {
+        lane.generation = info.generation;
+        lane.needsReset = true;
+        renderBook(lane, info.state);
+        setStatusPill(lane, 'Error', 'error');
+        failedLabels.push(lane.label);
+        continue;
+      }
+      lane.generation = info.generation;
+      lane.needsReset = false;
+      renderBook(lane, info.state);
+      if (lane.configured) {
+        clearLaneChat(lane, 'Conversation and reservation book reset.');
+        setStatusPill(lane, 'Ready', 'ready');
+      }
+    }
+    broadcastStatus.textContent = failedLabels.length
+      ? `Reset failed for: ${failedLabels.join(', ')}. Other lanes reset.`
+      : 'All lanes and reservation books reset.';
+  } catch (error) {
+    broadcastStatus.textContent = error.message;
+  } finally {
+    for (const lane of Object.values(lanes)) lane.busy = false;
+    syncControls();
+  }
+}
+
+async function sendBroadcast(text) {
+  const readyLanes = LANE_IDS.map((id) => lanes[id]).filter((l) => l.configured && !l.busy && !l.needsReset);
+  if (!text || !readyLanes.length) return false;
+  const skipped = LANE_IDS.map((id) => lanes[id]).filter((l) => l.configured && l.needsReset).map((l) => l.label);
+  broadcastStatus.textContent = skipped.length
+    ? `Sent to ${readyLanes.length} lane(s); skipped ${skipped.join(', ')} (needs reset).`
+    : `Sent to ${readyLanes.length} lane(s) simultaneously…`;
+  await Promise.all(readyLanes.map((lane) => sendLaneTurn(lane, text)));
+  if (!skipped.length) {
+    broadcastStatus.textContent = 'All active lanes finished. Continue together below or reply inside any column.';
+  }
+  return true;
+}
+
+for (const id of LANE_IDS) {
+  const lane = lanes[id];
+  lane.formEl.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = lane.inputEl.value.trim();
+    if (!text || lane.busy || !lane.configured || lane.needsReset) return;
+    lane.inputEl.value = '';
+    await sendLaneTurn(lane, text);
+    restoreFocusSafely(lane.inputEl, lane.sendBtn);
+  });
+  lane.resetBtn.addEventListener('click', () => resetSingleLane(lane));
+}
+
+broadcastForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = broadcastInput.value.trim();
+  if (!text || broadcastSend.disabled) return;
+  const readyLanes = LANE_IDS.map((id) => lanes[id]).filter((l) => l.configured && !l.busy && !l.needsReset);
+  if (!readyLanes.length) return;
+  broadcastInput.value = '';
+  await sendBroadcast(text);
+  restoreFocusSafely(broadcastInput, broadcastSend);
+});
+
+broadcastInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!broadcastSend.disabled) broadcastForm.requestSubmit();
+  }
+});
+
+for (const chip of document.querySelectorAll('.chip')) {
+  chip.addEventListener('click', () => {
+    if (chip.disabled) return;
+    broadcastInput.value = chip.dataset.q;
+    broadcastForm.requestSubmit();
+  });
+}
+
+resetAllBtn.addEventListener('click', resetAllLanes);
+
+refreshCompareStatus().catch((error) => {
+  document.querySelector('#subtitle').textContent = error.message;
+  broadcastStatus.textContent = error.message;
+  syncControls();
+});
+</script>
+</html>
